@@ -13,6 +13,7 @@ Legacy migrations are preserved in Git history and archived at:
 3. `1002_cf03_rls_policies.sql` - deny-by-default RLS and staff-gated policies
 4. `1003_cf03_reference_data.sql` - stable reference rows (services/rooms)
 5. `1005_cf04a_auth_hardening.sql` - drop staff_sessions; role-gated queue transitions
+6. `1006_cf04b_patient_portal.sql` - patient portal sessions, email proofs, verification consume
 
 ## Local fictional fixtures
 

@@ -7,7 +7,7 @@ type RouteHandler = (
 ) => Promise<Response>;
 
 /** Wrap a legacy mutating route so it returns 410 instead of hitting archived tables. */
-export function withLegacyUnavailable(feature: string, _handler?: RouteHandler): RouteHandler {
+export function withLegacyUnavailable(feature: string): RouteHandler {
   return async () => unavailableLegacyResponse(feature);
 }
 

@@ -21,7 +21,34 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     kind: "public",
     notes: "CF-04A disabled legacy check-in (410)",
   },
-  "patients/route.ts": { kind: "mixed", notes: "GET staff-only; POST public registration" },
+  "patients/route.ts": {
+    kind: "mixed",
+    notes: "GET staff CF-03 search; POST legacy disabled (410)",
+  },
+  "patient/verify/request/route.ts": {
+    kind: "public-rate-limited",
+    notes: "email ownership challenge",
+  },
+  "patient/verify/confirm/route.ts": {
+    kind: "public-rate-limited",
+    notes: "email proof cookie",
+  },
+  "patient/register/route.ts": {
+    kind: "public-rate-limited",
+    notes: "email-proof cookie + CSRF header/origin",
+  },
+  "patient/session/route.ts": {
+    kind: "public",
+    notes: "GET patient cookie session; DELETE logout",
+  },
+  "staff/patients/route.ts": {
+    kind: "staff",
+    notes: "admin/receptionist registration",
+  },
+  "staff/patients/link-email/route.ts": {
+    kind: "staff",
+    notes: "admin/receptionist email linkage",
+  },
   "queue/public/route.ts": { kind: "mixed", notes: "GET public display; POST staff auto-complete" },
   "queue/route.ts": { kind: "mixed", notes: "GET ?ref= public; full list staff-only" },
   "appointments/route.ts": {

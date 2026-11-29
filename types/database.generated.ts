@@ -141,16 +141,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"patient_verification_sessions": {
+                },"patient_email_proofs": {
                   Row: {
-                    "attempt_count": number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at": string | null,"created_at": string,"expires_at": string,"id": string,"max_attempts": number,"patient_id": string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at": string
+                    "consumed_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_count"?: number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"expires_at": string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
+                    "consumed_at"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"token_hash": string
                   }
                   Update: {
-                    "attempt_count"?: number,"challenge_hash"?: string,"channel"?: Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose"?: Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
+                    "consumed_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"patient_portal_sessions": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"id": string,"patient_id": string,"revoked_at": string | null,"token_hash": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at": string,"id"?: string,"patient_id": string,"revoked_at"?: string | null,"token_hash": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"id"?: string,"patient_id"?: string,"revoked_at"?: string | null,"token_hash"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_portal_sessions_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"patient_verification_sessions": {
+                  Row: {
+                    "attempt_count": number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at": string | null,"created_at": string,"email": string | null,"expires_at": string,"id": string,"max_attempts": number,"patient_id": string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"email"?: string | null,"expires_at": string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"challenge_hash"?: string,"channel"?: Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"email"?: string | null,"expires_at"?: string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose"?: Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -163,17 +197,23 @@ isOneToOne: false
                   ]
                 },"patients": {
                   Row: {
-                    "created_at": string,"date_of_birth": string,"email": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"first_name": string,"id": string,"last_name": string,"phone_e164": string | null,"phone_last4": string | null,"sex": string | null,"updated_at": string
+                    "created_at": string,"date_of_birth": string,"email": string | null,"email_linked_by_staff_id": string | null,"email_verified_at": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"first_name": string,"id": string,"last_name": string,"phone_e164": string | null,"phone_last4": string | null,"sex": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"date_of_birth": string,"email"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name": string,"id"?: string,"last_name": string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"date_of_birth": string,"email"?: string | null,"email_linked_by_staff_id"?: string | null,"email_verified_at"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name": string,"id"?: string,"last_name": string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"date_of_birth"?: string,"email"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name"?: string,"id"?: string,"last_name"?: string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"date_of_birth"?: string,"email"?: string | null,"email_linked_by_staff_id"?: string | null,"email_verified_at"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name"?: string,"id"?: string,"last_name"?: string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "patients_email_linked_by_staff_id_fkey"
+      columns: ["email_linked_by_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"queue_tickets": {
                   Row: {
@@ -295,7 +335,13 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "create_visit_ticket":
+            "bump_patient_verification_attempt":
+{ Args: { "p_id": string }; Returns: number
+                           },
+"consume_patient_verification":
+{ Args: { "p_challenge_hash": string,"p_id": string }; Returns: boolean
+                           },
+"create_visit_ticket":
 { Args: { "p_prefix"?: string,"p_visit_id": string }; Returns: {
               "out_sequence_no": number,"out_ticket_code": string,"out_ticket_id": string
             }[]
