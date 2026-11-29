@@ -439,7 +439,7 @@ describe("CF-04C appointments (local integration)", () => {
     expect(preserved?.capacity_slot_id).toBe(slotA);
   });
 
-  it.skipIf(!run)("follow-up deferred; availability hides private fields", async () => {
+  it.skipIf(!run)("follow-up without completed visit fails; availability hides private fields", async () => {
     const db = serviceClient();
     const { serviceId, slots } = await ensureManilaSlots(db);
     const slot = slots.find((s) => s.capacity_reserved < s.capacity_total)!;
@@ -451,7 +451,6 @@ describe("CF-04C appointments (local integration)", () => {
       followUpFromDoctorStaffId: "00000000-0000-4000-8000-0000000000a4",
     });
     expect(deferred.ok).toBe(false);
-    if (!deferred.ok) expect(deferred.status).toBe(503);
 
     const dates = await listAvailableDates("GEN");
     expect(Array.isArray(dates)).toBe(true);

@@ -266,15 +266,51 @@ export function PatientBookingFlow() {
                   </p>
                 </div>
                 {a.status !== "cancelled" && a.status !== "completed" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-[44px]"
-                    disabled={loading}
-                    onClick={() => cancel(a.id)}
-                  >
-                    Cancel
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-[44px]"
+                      disabled={loading}
+                      onClick={async () => {
+                        setLoading(true);
+                        setError(null);
+                        try {
+                          const res = await fetch("/api/visits/arrival", {
+                            method: "POST",
+                            headers,
+                            body: JSON.stringify({
+                              action: "signal",
+                              appointmentId: a.id,
+                            }),
+                          });
+                          if (!res.ok) {
+                            const body = (await res.json().catch(() => null)) as {
+                              error?: string;
+                            } | null;
+                            setError(body?.error ?? "Unable to signal arrival.");
+                            return;
+                          }
+                          setInfo(
+                            "Arrival signal sent. Reception still confirms you in person before a ticket is issued."
+                          );
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                    >
+                      I&apos;m here
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-[44px]"
+                      disabled={loading}
+                      onClick={() => cancel(a.id)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 )}
               </li>
             ))}

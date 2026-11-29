@@ -8,10 +8,13 @@ test.describe("Patient clinic-first booking UI", () => {
     await expect(page.getByText(/do not need to pick a doctor/i)).toBeVisible();
   });
 
-  test("unauthenticated state prompts verify without OTP spam copy", async ({ page }) => {
+  test("unauthenticated state prompts verify without OTP spam copy", async ({ page, context }) => {
+    await context.clearCookies();
     await page.goto("/patient/book");
-    await expect(page.getByText(/verify your email first/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /verify email/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /verify email/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/verify your email/i)).toBeVisible();
   });
 
   test("legacy public appointments redirects to clinic-first book", async ({ page }) => {

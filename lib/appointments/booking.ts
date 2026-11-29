@@ -7,7 +7,7 @@ export type BookInput = {
   slotId: string;
   serviceId: string;
   preferredDoctorStaffId?: string | null;
-  /** Deferred until CF-04D visit history exists. */
+  /** Preference follow-up — must match previous consulting doctor from completed visits. */
   followUpFromDoctorStaffId?: string | null;
   idempotencyKey?: string | null;
   bookedByStaffId?: string | null;
@@ -36,17 +36,13 @@ export async function bookAppointment(input: BookInput): Promise<
   | { ok: true; appointmentId: string }
   | { ok: false; error: string; status: number }
 > {
-  if (input.followUpFromDoctorStaffId) {
-    return { ok: false, error: "Previous-doctor follow-up is not available yet.", status: 503 };
-  }
-
   const service = createServiceClient();
   const { data, error } = await service.rpc("reserve_appointment_capacity", {
     p_slot_id: input.slotId,
     p_patient_id: input.patientId,
     p_service_id: input.serviceId,
     p_preferred_doctor_staff_id: input.preferredDoctorStaffId ?? undefined,
-    p_follow_up_from_doctor_staff_id: undefined,
+    p_follow_up_from_doctor_staff_id: input.followUpFromDoctorStaffId ?? undefined,
     p_booked_by_staff_id: input.bookedByStaffId ?? undefined,
     p_auto_confirmed: undefined,
     p_confirmation_note: undefined,

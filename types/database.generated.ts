@@ -194,6 +194,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"patient_arrival_signals": {
+                  Row: {
+                    "appointment_id": string | null,"consumed_at": string | null,"created_at": string,"id": string,"note": string | null,"patient_id": string,"signaled_at": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "appointment_id"?: string | null,"consumed_at"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"patient_id": string,"signaled_at"?: string,"source"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string | null,"consumed_at"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"patient_id"?: string,"signaled_at"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_arrival_signals_appointment_id_fkey"
+      columns: ["appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "patient_arrival_signals_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"patient_email_proofs": {
                   Row: {
                     "consumed_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"token_hash": string
@@ -338,14 +364,14 @@ isOneToOne: true
                   ]
                 },"visits": {
                   Row: {
-                    "appointment_id": string | null,"arrived_at": string,"created_at": string,"id": string,"patient_id": string,"reception_confirmed_by_staff_id": string | null,"service_id": string,"status": Database["public"]['Enums']["visit_status"],"triage_notes": string | null,"updated_at": string
+                    "appointment_id": string | null,"arrived_at": string,"assigned_doctor_staff_id": string | null,"consulting_doctor_staff_id": string | null,"created_at": string,"id": string,"idempotency_key": string | null,"patient_id": string,"reception_confirmed_by_staff_id": string | null,"service_id": string,"status": Database["public"]['Enums']["visit_status"],"triage_notes": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "appointment_id"?: string | null,"arrived_at"?: string,"created_at"?: string,"id"?: string,"patient_id": string,"reception_confirmed_by_staff_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
+                    "appointment_id"?: string | null,"arrived_at"?: string,"assigned_doctor_staff_id"?: string | null,"consulting_doctor_staff_id"?: string | null,"created_at"?: string,"id"?: string,"idempotency_key"?: string | null,"patient_id": string,"reception_confirmed_by_staff_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "appointment_id"?: string | null,"arrived_at"?: string,"created_at"?: string,"id"?: string,"patient_id"?: string,"reception_confirmed_by_staff_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
+                    "appointment_id"?: string | null,"arrived_at"?: string,"assigned_doctor_staff_id"?: string | null,"consulting_doctor_staff_id"?: string | null,"created_at"?: string,"id"?: string,"idempotency_key"?: string | null,"patient_id"?: string,"reception_confirmed_by_staff_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -353,6 +379,18 @@ isOneToOne: true
       columns: ["appointment_id"]
 isOneToOne: true
       referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visits_assigned_doctor_staff_id_fkey"
+      columns: ["assigned_doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visits_consulting_doctor_staff_id_fkey"
+      columns: ["consulting_doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "visits_patient_id_fkey"
@@ -391,8 +429,16 @@ isOneToOne: false
             "bump_patient_verification_attempt":
 { Args: { "p_id": string }; Returns: number
                            },
+"call_next_waiting_ticket":
+{ Args: { "p_room_id"?: string,"p_service_id"?: string,"p_staff_id": string }; Returns: string
+                           },
 "cancel_appointment_reservation":
 { Args: { "p_actor_staff_id"?: string,"p_appointment_id": string,"p_cancel_note"?: string }; Returns: boolean
+                           },
+"confirm_patient_arrival":
+{ Args: { "p_appointment_id"?: string,"p_assigned_doctor_staff_id"?: string,"p_idempotency_key"?: string,"p_patient_id": string,"p_service_id"?: string,"p_staff_id": string,"p_ticket_prefix"?: string }; Returns: {
+              "out_sequence_no": number,"out_ticket_code": string,"out_ticket_id": string,"out_visit_id": string
+            }[]
                            },
 "consume_patient_verification":
 { Args: { "p_challenge_hash": string,"p_id": string }; Returns: boolean
@@ -410,6 +456,9 @@ isOneToOne: false
                            },
 "next_ticket_sequence":
 { Args: { "p_clinic_day": string }; Returns: number
+                           },
+"previous_consulting_doctor":
+{ Args: { "p_patient_id": string }; Returns: string
                            },
 "reschedule_appointment_reservation":
 { Args: { "p_actor_staff_id"?: string,"p_appointment_id": string,"p_idempotency_key"?: string,"p_new_slot_id": string,"p_preferred_doctor_staff_id"?: string }; Returns: string

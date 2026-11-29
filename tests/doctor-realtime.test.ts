@@ -47,13 +47,13 @@ describe("doctor list Realtime invalidation wiring", () => {
     expect(src).not.toMatch(/preferredDoctor|useAppointmentBookingCatalog/);
   });
 
-  it("staff dashboard subscribes to the doctors broadcast topic", () => {
+  it("staff queue board uses CF-03 queue APIs", () => {
     const src = fs.readFileSync(
-      path.join(ROOT, "components", "staff", "DashboardQueue.tsx"),
+      path.join(ROOT, "components", "staff", "StaffQueueBoard.tsx"),
       "utf8"
     );
-    expect(src).toMatch(/DOCTORS_BROADCAST_TOPIC/);
-    expect(src).toMatch(/DOCTORS_BROADCAST_EVENT/);
+    expect(src).toMatch(/\/api\/queue\/staff/);
+    expect(src).not.toMatch(/\/api\/queue\/\[id\]/);
   });
 
   it("admin toggle mutation invalidates the public doctors list", () => {
