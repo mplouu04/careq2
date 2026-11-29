@@ -12,7 +12,7 @@ function allowedOrigins(): string[] {
   }
   // Local careq_clean app defaults
   origins.push("http://127.0.0.1:3000", "http://localhost:3000");
-  return [...new Set(origins)];
+  return Array.from(new Set(origins));
 }
 
 function originAllowed(origin: string): boolean {

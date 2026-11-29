@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -7,14 +6,14 @@ export type Database = {
           Tables: {
             "appointments": {
                   Row: {
-                    "arrived_at": string | null,"auto_confirmed": boolean,"booked_at": string,"booked_by_staff_id": string | null,"cancelled_at": string | null,"capacity_slot_id": string,"confirmation_note": string | null,"created_at": string,"follow_up_from_doctor_staff_id": string | null,"id": string,"patient_id": string,"preferred_doctor_staff_id": string | null,"service_id": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
+                    "arrived_at": string | null,"auto_confirmed": boolean,"booked_at": string,"booked_by_staff_id": string | null,"cancel_note": string | null,"cancelled_at": string | null,"capacity_slot_id": string,"confirmation_note": string | null,"created_at": string,"follow_up_from_doctor_staff_id": string | null,"id": string,"idempotency_key": string | null,"patient_id": string,"preferred_doctor_staff_id": string | null,"replaces_appointment_id": string | null,"service_id": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id": string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"patient_id": string,"preferred_doctor_staff_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancel_note"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id": string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"idempotency_key"?: string | null,"patient_id": string,"preferred_doctor_staff_id"?: string | null,"replaces_appointment_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Update: {
-                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id"?: string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"patient_id"?: string,"preferred_doctor_staff_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancel_note"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id"?: string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"idempotency_key"?: string | null,"patient_id"?: string,"preferred_doctor_staff_id"?: string | null,"replaces_appointment_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -48,6 +47,12 @@ isOneToOne: false
       referencedRelation: "staff_profiles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "appointments_replaces_appointment_id_fkey"
+      columns: ["replaces_appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "appointments_service_id_fkey"
       columns: ["service_id"]
 isOneToOne: false
@@ -75,6 +80,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"clinic_booking_settings": {
+                  Row: {
+                    "auto_confirm_ordinary": boolean,"id": number,"max_advance_days": number,"min_lead_minutes": number,"timezone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auto_confirm_ordinary"?: boolean,"id"?: number,"max_advance_days"?: number,"min_lead_minutes"?: number,"timezone"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "auto_confirm_ordinary"?: boolean,"id"?: number,"max_advance_days"?: number,"min_lead_minutes"?: number,"timezone"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"clinic_capacity_slots": {
                   Row: {
                     "capacity_reserved": number,"capacity_total": number,"created_at": string,"id": string,"service_id": string,"slot_ends_at": string,"slot_starts_at": string,"updated_at": string
@@ -94,6 +113,20 @@ isOneToOne: false
       referencedRelation: "clinic_services"
       referencedColumns: ["id"]
     }
+                  ]
+                },"clinic_operating_hours": {
+                  Row: {
+                    "closes_local": string,"is_closed": boolean,"opens_local": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closes_local": string,"is_closed"?: boolean,"opens_local": string,"weekday": number
+                  }
+                  Update: {
+                    "closes_local"?: string,"is_closed"?: boolean,"opens_local"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    
                   ]
                 },"clinic_services": {
                   Row: {
@@ -138,6 +171,26 @@ isOneToOne: false
       columns: ["service_id"]
 isOneToOne: false
       referencedRelation: "clinic_services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"doctor_unavailable_periods": {
+                  Row: {
+                    "created_at": string,"doctor_staff_id": string,"ends_at": string,"id": string,"reason": string | null,"starts_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"doctor_staff_id": string,"ends_at": string,"id"?: string,"reason"?: string | null,"starts_at": string
+                  }
+                  Update: {
+                    "created_at"?: string,"doctor_staff_id"?: string,"ends_at"?: string,"id"?: string,"reason"?: string | null,"starts_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "doctor_unavailable_periods_doctor_staff_id_fkey"
+      columns: ["doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -338,6 +391,9 @@ isOneToOne: false
             "bump_patient_verification_attempt":
 { Args: { "p_id": string }; Returns: number
                            },
+"cancel_appointment_reservation":
+{ Args: { "p_actor_staff_id"?: string,"p_appointment_id": string,"p_cancel_note"?: string }; Returns: boolean
+                           },
 "consume_patient_verification":
 { Args: { "p_challenge_hash": string,"p_id": string }; Returns: boolean
                            },
@@ -355,8 +411,11 @@ isOneToOne: false
 "next_ticket_sequence":
 { Args: { "p_clinic_day": string }; Returns: number
                            },
+"reschedule_appointment_reservation":
+{ Args: { "p_actor_staff_id"?: string,"p_appointment_id": string,"p_idempotency_key"?: string,"p_new_slot_id": string,"p_preferred_doctor_staff_id"?: string }; Returns: string
+                           },
 "reserve_appointment_capacity":
-{ Args: { "p_auto_confirmed"?: boolean,"p_booked_by_staff_id"?: string,"p_confirmation_note"?: string,"p_follow_up_from_doctor_staff_id"?: string,"p_patient_id": string,"p_preferred_doctor_staff_id"?: string,"p_service_id": string,"p_slot_id": string }; Returns: string
+{ Args: { "p_auto_confirmed"?: boolean,"p_booked_by_staff_id"?: string,"p_confirmation_note"?: string,"p_follow_up_from_doctor_staff_id"?: string,"p_idempotency_key"?: string,"p_patient_id": string,"p_preferred_doctor_staff_id"?: string,"p_service_id": string,"p_slot_id": string }; Returns: string
                            },
 "transition_queue_ticket":
 { Args: { "p_expected_status": Database["public"]['Enums']["queue_ticket_status"],"p_next_status": Database["public"]['Enums']["queue_ticket_status"],"p_room_id"?: string,"p_staff_id": string,"p_ticket_id": string }; Returns: boolean

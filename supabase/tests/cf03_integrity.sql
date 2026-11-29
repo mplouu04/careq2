@@ -128,19 +128,42 @@ BEGIN
 
   -- Sequential capacity exhaustion (two reserves in one transaction).
   -- Real simultaneous multi-session concurrency remains a CF-04C requirement.
-  SELECT id, capacity_total, capacity_reserved INTO v_slot, v_total, v_reserved
-  FROM clinic_capacity_slots
-  ORDER BY slot_starts_at
-  LIMIT 1
-  FOR UPDATE;
-
-  UPDATE clinic_capacity_slots SET capacity_reserved = capacity_total - 1 WHERE id = v_slot;
   SELECT id INTO v_svc FROM clinic_services WHERE code = 'GEN';
   SELECT id INTO v_patient FROM patients WHERE id = '10000000-0000-4000-8000-000000000003';
 
+  -- Use an explicitly in-hours Manila slot so CF-04C operating-hours checks pass.
+  INSERT INTO clinic_capacity_slots (service_id, slot_starts_at, slot_ends_at, capacity_total, capacity_reserved)
+  VALUES (
+    v_svc,
+    (((timezone('Asia/Manila', now())::date + 2)::timestamp + time '09:00') AT TIME ZONE 'Asia/Manila'),
+    (((timezone('Asia/Manila', now())::date + 2)::timestamp + time '10:00') AT TIME ZONE 'Asia/Manila'),
+    2,
+    0
+  )
+  ON CONFLICT (service_id, slot_starts_at, slot_ends_at) DO UPDATE
+    SET capacity_total = EXCLUDED.capacity_total, capacity_reserved = 0;
+
+  SELECT id, capacity_total, capacity_reserved INTO v_slot, v_total, v_reserved
+  FROM clinic_capacity_slots
+  WHERE service_id = v_svc
+    AND slot_starts_at = (((timezone('Asia/Manila', now())::date + 2)::timestamp + time '09:00') AT TIME ZONE 'Asia/Manila')
+  FOR UPDATE;
+
+  -- Clear prior bookings on this slot so capacity / overlap checks are isolated.
+  UPDATE appointments
+  SET status = 'cancelled', cancelled_at = now(), cancel_note = 'cf03_integrity_reset'
+  WHERE capacity_slot_id = v_slot AND status NOT IN ('cancelled', 'no_show');
+
+  UPDATE clinic_capacity_slots SET capacity_reserved = capacity_total - 1 WHERE id = v_slot;
+
   v_a := reserve_appointment_capacity(v_slot, v_patient, v_svc, NULL, NULL, v_recv, TRUE, 'cap-last');
   BEGIN
-    v_b := reserve_appointment_capacity(v_slot, v_patient, v_svc, NULL, NULL, v_recv, TRUE, 'cap-overflow');
+    -- Different patient so overlap does not mask capacity enforcement.
+    v_b := reserve_appointment_capacity(
+      v_slot,
+      '10000000-0000-4000-8000-000000000001'::UUID,
+      v_svc, NULL, NULL, v_recv, TRUE, 'cap-overflow'
+    );
     RAISE EXCEPTION 'capacity_overflow_should_fail';
   EXCEPTION
     WHEN OTHERS THEN
@@ -151,8 +174,32 @@ BEGIN
   END;
 
   -- Named-doctor reservations do not double-count capacity
+  UPDATE appointments
+  SET status = 'cancelled', cancelled_at = now(), cancel_note = 'cf03_integrity_reset'
+  WHERE capacity_slot_id = v_slot AND status NOT IN ('cancelled', 'no_show');
   UPDATE clinic_capacity_slots SET capacity_reserved = 0, capacity_total = 2 WHERE id = v_slot;
-  v_a := reserve_appointment_capacity(v_slot, v_patient, v_svc, v_doc, NULL, v_recv, TRUE, 'named-doc');
+  INSERT INTO doctor_availability (doctor_staff_id, service_id, starts_at, ends_at, capacity_override, is_active)
+  SELECT
+    v_doc,
+    v_svc,
+    c.slot_starts_at,
+    c.slot_ends_at,
+    2,
+    TRUE
+  FROM clinic_capacity_slots c
+  WHERE c.id = v_slot
+    AND NOT EXISTS (
+      SELECT 1 FROM doctor_availability da
+      WHERE da.doctor_staff_id = v_doc
+        AND da.service_id = v_svc
+        AND da.starts_at = c.slot_starts_at
+        AND da.ends_at = c.slot_ends_at
+    );
+  v_a := reserve_appointment_capacity(
+    v_slot,
+    '10000000-0000-4000-8000-000000000002'::UUID,
+    v_svc, v_doc, NULL, v_recv, TRUE, 'named-doc'
+  );
   SELECT capacity_reserved INTO v_reserved FROM clinic_capacity_slots WHERE id = v_slot;
   IF v_reserved <> 1 THEN
     RAISE EXCEPTION 'named_doctor_double_count: reserved=%', v_reserved;

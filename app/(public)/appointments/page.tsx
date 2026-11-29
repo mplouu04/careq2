@@ -1,13 +1,6 @@
-import { Suspense } from "react";
-import { AppointmentBooking } from "@/components/patient/AppointmentBooking";
-import { CareqPage, DoctorCardsSkeleton } from "@/components/careq";
+import { redirect } from "next/navigation";
 
+/** Doctor-first public booking retired — clinic-first flow lives at /patient/book. */
 export default function AppointmentsPage() {
-  return (
-    <CareqPage narrow className="max-w-3xl">
-      <Suspense fallback={<DoctorCardsSkeleton className="mt-4" />}>
-        <AppointmentBooking />
-      </Suspense>
-    </CareqPage>
-  );
+  redirect("/patient/book");
 }

@@ -1,0 +1,185 @@
+import { createServiceClient } from "@/lib/supabase/service";
+import type { StaffSession } from "@/lib/auth/staff";
+import { hasRole } from "@/lib/auth/permissions";
+
+export type BookInput = {
+  patientId: string;
+  slotId: string;
+  serviceId: string;
+  preferredDoctorStaffId?: string | null;
+  /** Deferred until CF-04D visit history exists. */
+  followUpFromDoctorStaffId?: string | null;
+  idempotencyKey?: string | null;
+  bookedByStaffId?: string | null;
+};
+
+function mapRpcError(message: string): { error: string; status: number } {
+  if (message.includes("capacity_unavailable") || message.includes("doctor_capacity")) {
+    return { error: "That time is fully booked.", status: 409 };
+  }
+  if (message.includes("patient_overlap")) {
+    return { error: "You already have an appointment at that time.", status: 409 };
+  }
+  if (message.includes("doctor_unavailable") || message.includes("doctor_not_scheduled")) {
+    return { error: "That doctor is not available for this time.", status: 409 };
+  }
+  if (message.includes("follow_up_unavailable")) {
+    return { error: "Previous-doctor follow-up is not available yet.", status: 503 };
+  }
+  if (message.includes("slot_too_soon") || message.includes("outside_operating")) {
+    return { error: "That time is not available.", status: 400 };
+  }
+  return { error: "Unable to complete booking.", status: 400 };
+}
+
+export async function bookAppointment(input: BookInput): Promise<
+  | { ok: true; appointmentId: string }
+  | { ok: false; error: string; status: number }
+> {
+  if (input.followUpFromDoctorStaffId) {
+    return { ok: false, error: "Previous-doctor follow-up is not available yet.", status: 503 };
+  }
+
+  const service = createServiceClient();
+  const { data, error } = await service.rpc("reserve_appointment_capacity", {
+    p_slot_id: input.slotId,
+    p_patient_id: input.patientId,
+    p_service_id: input.serviceId,
+    p_preferred_doctor_staff_id: input.preferredDoctorStaffId ?? undefined,
+    p_follow_up_from_doctor_staff_id: undefined,
+    p_booked_by_staff_id: input.bookedByStaffId ?? undefined,
+    p_auto_confirmed: undefined,
+    p_confirmation_note: undefined,
+    p_idempotency_key: input.idempotencyKey ?? undefined,
+  });
+
+  if (error) {
+    const mapped = mapRpcError(error.message ?? "");
+    return { ok: false, ...mapped };
+  }
+
+  const appointmentId = data as string;
+  await service.from("audit_events").insert({
+    actor_staff_id: input.bookedByStaffId ?? null,
+    action: "appointment_book",
+    entity_table: "appointments",
+    entity_id: appointmentId,
+    after_data: {
+      patient_id: input.patientId,
+      slot_id: input.slotId,
+      preferred_doctor_staff_id: input.preferredDoctorStaffId ?? null,
+      booked_by_staff_id: input.bookedByStaffId ?? null,
+    },
+  });
+
+  return { ok: true, appointmentId };
+}
+
+export async function cancelAppointment(params: {
+  appointmentId: string;
+  patientId?: string;
+  staff?: StaffSession | null;
+  note?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const service = createServiceClient();
+  const { data: appt } = await service
+    .from("appointments")
+    .select("id, patient_id, status")
+    .eq("id", params.appointmentId)
+    .maybeSingle();
+
+  if (!appt) return { ok: false, error: "Appointment not found.", status: 404 };
+
+  if (params.staff) {
+    if (!hasRole(params.staff, ["admin", "receptionist"])) {
+      return { ok: false, error: "Forbidden", status: 403 };
+    }
+  } else if (!params.patientId || params.patientId !== appt.patient_id) {
+    return { ok: false, error: "Forbidden", status: 403 };
+  }
+
+  const { data, error } = await service.rpc("cancel_appointment_reservation", {
+    p_appointment_id: params.appointmentId,
+    p_actor_staff_id: params.staff?.staff.id,
+    p_cancel_note: params.note ?? undefined,
+  });
+
+  if (error || data !== true) {
+    return { ok: false, error: "Unable to cancel appointment.", status: 409 };
+  }
+  return { ok: true };
+}
+
+export async function rescheduleAppointment(params: {
+  appointmentId: string;
+  newSlotId: string;
+  patientId?: string;
+  staff?: StaffSession | null;
+  preferredDoctorStaffId?: string | null;
+  idempotencyKey?: string | null;
+}): Promise<
+  | { ok: true; appointmentId: string }
+  | { ok: false; error: string; status: number }
+> {
+  const service = createServiceClient();
+  const { data: appt } = await service
+    .from("appointments")
+    .select("id, patient_id, status")
+    .eq("id", params.appointmentId)
+    .maybeSingle();
+
+  if (!appt) return { ok: false, error: "Appointment not found.", status: 404 };
+
+  if (params.staff) {
+    if (!hasRole(params.staff, ["admin", "receptionist"])) {
+      return { ok: false, error: "Forbidden", status: 403 };
+    }
+  } else if (!params.patientId || params.patientId !== appt.patient_id) {
+    return { ok: false, error: "Forbidden", status: 403 };
+  }
+
+  const { data, error } = await service.rpc("reschedule_appointment_reservation", {
+    p_appointment_id: params.appointmentId,
+    p_new_slot_id: params.newSlotId,
+    p_actor_staff_id: params.staff?.staff.id,
+    p_preferred_doctor_staff_id: params.preferredDoctorStaffId ?? undefined,
+    p_idempotency_key: params.idempotencyKey ?? undefined,
+  });
+
+  if (error) {
+    return { ok: false, ...mapRpcError(error.message ?? "") };
+  }
+  return { ok: true, appointmentId: data as string };
+}
+
+export async function listPatientAppointments(patientId: string) {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("appointments")
+    .select(
+      "id, status, booked_at, cancelled_at, preferred_doctor_staff_id, capacity_slot_id, service_id, clinic_capacity_slots(slot_starts_at, slot_ends_at), clinic_services(code, name)"
+    )
+    .eq("patient_id", patientId)
+    .order("booked_at", { ascending: false })
+    .limit(50);
+
+  if (error) throw error;
+  return (data ?? []).map((row) => {
+    const slot = row.clinic_capacity_slots as unknown as {
+      slot_starts_at: string;
+      slot_ends_at: string;
+    } | null;
+    const svc = row.clinic_services as unknown as { code: string; name: string } | null;
+    return {
+      id: row.id,
+      status: row.status,
+      bookedAt: row.booked_at,
+      cancelledAt: row.cancelled_at,
+      startsAt: slot?.slot_starts_at ?? null,
+      endsAt: slot?.slot_ends_at ?? null,
+      serviceCode: svc?.code ?? null,
+      serviceName: svc?.name ?? null,
+      hasPreferredDoctor: Boolean(row.preferred_doctor_staff_id),
+    };
+  });
+}

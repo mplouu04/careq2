@@ -17,45 +17,50 @@ VALUES
   ('10000000-0000-4000-8000-000000000003'::UUID, 'Jamie', 'Cruz', '1979-12-27', 'X', '+639170000003', 'jamie.cruz@example.test')
 ON CONFLICT (id) DO NOTHING;
 
--- Doctor availability windows for fictional local testing.
+-- Doctor availability / capacity in Asia/Manila local wall time (fictional).
+WITH next_open AS (
+  SELECT (
+    ((timezone('Asia/Manila', now())::date + 1)::timestamp + time '09:00')
+    AT TIME ZONE 'Asia/Manila'
+  ) AS starts_at
+)
 INSERT INTO doctor_availability (doctor_staff_id, service_id, room_id, starts_at, ends_at, capacity_override, is_active)
 SELECT
   '00000000-0000-4000-8000-0000000000a4'::UUID,
   s.id,
   r.id,
-  date_trunc('day', now()) + interval '1 day' + interval '9 hour',
-  date_trunc('day', now()) + interval '1 day' + interval '12 hour',
+  n.starts_at,
+  n.starts_at + interval '3 hour',
   8,
   TRUE
 FROM clinic_services s
 JOIN rooms r ON r.room_code = 'R1'
+CROSS JOIN next_open n
 WHERE s.code IN ('GEN', 'FOLLOW')
   AND NOT EXISTS (
     SELECT 1
     FROM doctor_availability da
     WHERE da.doctor_staff_id = '00000000-0000-4000-8000-0000000000a4'::UUID
       AND da.service_id = s.id
-      AND da.starts_at = date_trunc('day', now()) + interval '1 day' + interval '9 hour'
+      AND da.starts_at = n.starts_at
   );
 
+WITH next_open AS (
+  SELECT (
+    ((timezone('Asia/Manila', now())::date + 1)::timestamp + time '09:00')
+    AT TIME ZONE 'Asia/Manila'
+  ) AS nine,
+  (
+    ((timezone('Asia/Manila', now())::date + 1)::timestamp + time '10:00')
+    AT TIME ZONE 'Asia/Manila'
+  ) AS ten
+)
 INSERT INTO clinic_capacity_slots (service_id, slot_starts_at, slot_ends_at, capacity_total, capacity_reserved)
-SELECT
-  s.id,
-  date_trunc('day', now()) + interval '1 day' + interval '9 hour',
-  date_trunc('day', now()) + interval '1 day' + interval '10 hour',
-  10,
-  0
-FROM clinic_services s
-WHERE s.code = 'GEN'
+SELECT s.id, n.nine, n.nine + interval '1 hour', 10, 0
+FROM clinic_services s CROSS JOIN next_open n WHERE s.code = 'GEN'
 UNION ALL
-SELECT
-  s.id,
-  date_trunc('day', now()) + interval '1 day' + interval '10 hour',
-  date_trunc('day', now()) + interval '1 day' + interval '11 hour',
-  8,
-  0
-FROM clinic_services s
-WHERE s.code = 'FOLLOW'
+SELECT s.id, n.ten, n.ten + interval '1 hour', 8, 0
+FROM clinic_services s CROSS JOIN next_open n WHERE s.code = 'FOLLOW'
 ON CONFLICT (service_id, slot_starts_at, slot_ends_at) DO NOTHING;
 
 -- Example appointments (booking does not create a queue ticket).

@@ -38,20 +38,13 @@ describe("CF-03 public display access guardrail", () => {
 });
 
 describe("doctor list Realtime invalidation wiring", () => {
-  it("booking catalog subscribes to the doctors broadcast topic", () => {
+  it("clinic-first patient booking does not depend on doctor-first catalog", () => {
     const src = fs.readFileSync(
-      path.join(
-        ROOT,
-        "components",
-        "patient",
-        "useAppointmentBookingCatalog.ts"
-      ),
+      path.join(ROOT, "components", "patient", "PatientBookingFlow.tsx"),
       "utf8"
     );
-    expect(src).toMatch(/DOCTORS_BROADCAST_TOPIC/);
-    expect(src).toMatch(/DOCTORS_BROADCAST_EVENT/);
-    expect(src).toMatch(/refetchInterval:\s*60_000/);
-    expect(src).toMatch(/refetchOnWindowFocus:\s*true/);
+    expect(src).toMatch(/\/api\/appointments\/availability/);
+    expect(src).not.toMatch(/preferredDoctor|useAppointmentBookingCatalog/);
   });
 
   it("staff dashboard subscribes to the doctors broadcast topic", () => {

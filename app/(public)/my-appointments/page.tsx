@@ -1,17 +1,6 @@
-import { MyAppointments } from "@/components/patient/MyAppointments";
-import { ClinicHelpStrip } from "@/components/patient/ClinicHelpStrip";
-import { CareqPage, PageHeader } from "@/components/careq";
+import { redirect } from "next/navigation";
 
+/** Legacy phone lookup retired — patients manage appointments after verify at /patient/book. */
 export default function MyAppointmentsPage() {
-  return (
-    <CareqPage narrow className="space-y-6">
-      <PageHeader
-        title="My visits"
-        subtitle="Find or cancel a booking with your phone and date of birth, or with your appointment code."
-        backHref="/"
-      />
-      <MyAppointments />
-      <ClinicHelpStrip compact />
-    </CareqPage>
-  );
+  redirect("/patient/book");
 }

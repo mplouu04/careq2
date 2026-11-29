@@ -32,11 +32,16 @@ export function StaffHeader({ staff }: { staff: StaffProfile }) {
       ? `Dr. ${staff.last_name}`
       : `${staff.first_name} ${staff.last_name}`;
 
-  const links = [
+  const links: Array<{ href: string; label: string; external?: boolean }> = [
     { href: "/dashboard", label: "Dashboard" },
-    { href: "/queue", label: "Queue Display", external: true },
-    ...(staff.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
-  ] as const;
+  ];
+  if (staff.role === "admin" || staff.role === "receptionist") {
+    links.push({ href: "/dashboard/booking", label: "Booking" });
+  }
+  links.push({ href: "/queue", label: "Queue Display", external: true });
+  if (staff.role === "admin") {
+    links.push({ href: "/admin", label: "Admin" });
+  }
 
   const linkClass = (href: string) =>
     cn(

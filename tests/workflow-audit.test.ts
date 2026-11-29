@@ -151,39 +151,8 @@ describe("checkinToQueue retry limit", () => {
   });
 });
 
-describe("bookAppointment slot locking via RPC", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockFrom.mockReset();
-    mockRpc.mockReset();
-  });
-
-  it("returns slot_unavailable when book_appointment_slot raises", async () => {
-    mockFrom
-      .mockReturnValueOnce(chain({ data: { id: "00000000-0000-4000-8000-000000000001" }, error: null }))
-      .mockReturnValueOnce(
-        chain({
-          data: {
-            duration: 30,
-            buffer_minutes: 0,
-            default_priority: "normal",
-            max_concurrent: 1,
-          },
-          error: null,
-        })
-      )
-      .mockReturnValueOnce(chain({ data: { patient_id: 9 }, error: null }))
-      .mockReturnValueOnce(chain({ data: { id: 9, public_id: "pub-9" }, error: null }))
-      .mockReturnValueOnce(chain({ data: null, error: null, count: 0 }))
-      .mockReturnValueOnce(chain({ data: null, error: null }));
-
-    mockRpc
-      .mockResolvedValueOnce({ data: 1, error: null }) // next_counter for reference
-      .mockResolvedValueOnce({
-        data: null,
-        error: { message: "slot_unavailable", code: "P0001" },
-      });
-
+describe("legacy bookAppointment retired for CF-04C", () => {
+  it("returns 410 and does not call book_appointment_slot", async () => {
     const { bookAppointment } = await import("../lib/services/appointment.service");
     const result = await bookAppointment({
       preferredDoctor: "00000000-0000-4000-8000-000000000001",
@@ -195,15 +164,12 @@ describe("bookAppointment slot locking via RPC", () => {
     });
 
     expect(result).toMatchObject({
-      status: 409,
-      code: "slot_unavailable",
+      status: 410,
+      code: "legacy_booking_retired",
     });
-    expect(mockRpc).toHaveBeenCalledWith(
+    expect(mockRpc).not.toHaveBeenCalledWith(
       "book_appointment_slot",
-      expect.objectContaining({
-        p_scheduled_time: "09:00",
-        p_max_concurrent: 1,
-      })
+      expect.anything()
     );
   });
 });
