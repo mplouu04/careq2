@@ -1,0 +1,196 @@
+-- CF-03 local integrity/security checks. Run against disposable local DB only.
+-- Expect: all assertions raise on failure; ends with SELECT 'cf03_ok'.
+
+DO $$
+DECLARE
+  v_cnt INT;
+  v_cols TEXT;
+  v_id UUID;
+  v_slot UUID;
+  v_svc UUID;
+  v_patient UUID;
+  v_visit UUID;
+  v_ticket UUID;
+  v_ok BOOLEAN;
+  v_err TEXT;
+  v_a UUID;
+  v_b UUID;
+  v_reserved INT;
+  v_total INT;
+  v_doc UUID := '00000000-0000-4000-8000-0000000000a4';
+  v_recv UUID := '00000000-0000-4000-8000-0000000000a2';
+  v_nurse UUID := '00000000-0000-4000-8000-0000000000a3';
+BEGIN
+  -- Seed loaded
+  SELECT COUNT(*) INTO v_cnt FROM staff_profiles WHERE email LIKE '%@careq.local';
+  IF v_cnt < 4 THEN RAISE EXCEPTION 'seed_staff_missing'; END IF;
+  SELECT COUNT(*) INTO v_cnt FROM patients WHERE email LIKE '%@example.test';
+  IF v_cnt < 3 THEN RAISE EXCEPTION 'seed_patients_missing'; END IF;
+  SELECT COUNT(*) INTO v_cnt FROM queue_tickets;
+  IF v_cnt < 1 THEN RAISE EXCEPTION 'seed_ticket_missing'; END IF;
+
+  -- Public display columns (approved surface only)
+  SELECT string_agg(column_name, ',' ORDER BY ordinal_position) INTO v_cols
+  FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'public_queue_display';
+  IF v_cols IS DISTINCT FROM 'ticket_id,ticket_code,status,destination_room,sequence_no' THEN
+    RAISE EXCEPTION 'public_display_columns_unexpected: %', v_cols;
+  END IF;
+
+  -- Anonymous private table access denied
+  BEGIN
+    SET LOCAL ROLE anon;
+    SELECT COUNT(*) INTO v_cnt FROM patients;
+    RESET ROLE;
+    RAISE EXCEPTION 'anon_patients_should_deny';
+  EXCEPTION
+    WHEN insufficient_privilege THEN RESET ROLE;
+    WHEN OTHERS THEN
+      RESET ROLE;
+      IF SQLERRM = 'anon_patients_should_deny' THEN RAISE; END IF;
+      -- RLS with zero grants may surface as permission denied; accept
+      IF SQLSTATE NOT IN ('42501', '42501') AND SQLERRM NOT ILIKE '%permission denied%' THEN
+        RAISE EXCEPTION 'anon_patients_unexpected: %', SQLERRM;
+      END IF;
+  END;
+
+  BEGIN
+    SET LOCAL ROLE anon;
+    SELECT COUNT(*) INTO v_cnt FROM staff_profiles;
+    RESET ROLE;
+    RAISE EXCEPTION 'anon_staff_should_deny';
+  EXCEPTION
+    WHEN insufficient_privilege THEN RESET ROLE;
+    WHEN OTHERS THEN
+      RESET ROLE;
+      IF SQLERRM = 'anon_staff_should_deny' THEN RAISE; END IF;
+  END;
+
+  -- Anon can read public display
+  SET LOCAL ROLE anon;
+  SELECT COUNT(*) INTO v_cnt FROM public_queue_display;
+  RESET ROLE;
+
+  -- Unauthorized authenticated mutations denied (no table grants)
+  BEGIN
+    SET LOCAL ROLE authenticated;
+    UPDATE patients SET first_name = 'Hacked' WHERE TRUE;
+    RESET ROLE;
+    RAISE EXCEPTION 'auth_patients_update_should_deny';
+  EXCEPTION
+    WHEN insufficient_privilege THEN RESET ROLE;
+    WHEN OTHERS THEN
+      RESET ROLE;
+      IF SQLERRM = 'auth_patients_update_should_deny' THEN RAISE; END IF;
+  END;
+
+  -- Inactive staff rejected by is_active_staff()
+  INSERT INTO staff_profiles (id, auth_user_id, role, first_name, last_name, email, is_active)
+  VALUES (
+    '00000000-0000-4000-8000-0000000000af',
+    '11111111-1111-4111-8111-1111111111af',
+    'nurse', 'Inactive', 'Staff', 'inactive@careq.local', FALSE
+  )
+  ON CONFLICT (id) DO UPDATE SET is_active = FALSE, auth_user_id = EXCLUDED.auth_user_id;
+
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-1111111111af', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  IF is_active_staff() THEN
+    RAISE EXCEPTION 'inactive_staff_should_reject';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+
+  -- Duplicate appointment arrival prevention
+  BEGIN
+    INSERT INTO visits (patient_id, appointment_id, service_id, reception_confirmed_by_staff_id, status)
+    SELECT patient_id, id, service_id, v_recv, 'arrived'
+    FROM appointments WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'duplicate_arrival_should_fail';
+  EXCEPTION
+    WHEN unique_violation THEN NULL;
+    WHEN OTHERS THEN
+      IF SQLERRM = 'duplicate_arrival_should_fail' THEN RAISE; END IF;
+      RAISE;
+  END;
+
+  -- Duplicate queue ticket prevention
+  SELECT id INTO v_visit FROM visits WHERE id = '30000000-0000-4000-8000-000000000001';
+  BEGIN
+    PERFORM create_visit_ticket(v_visit, 'A');
+    RAISE EXCEPTION 'duplicate_ticket_should_fail';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM = 'duplicate_ticket_should_fail' THEN RAISE; END IF;
+      IF SQLERRM NOT ILIKE '%visit_already_has_ticket%' THEN
+        RAISE EXCEPTION 'duplicate_ticket_unexpected: %', SQLERRM;
+      END IF;
+  END;
+
+  -- Concurrent appointment capacity allocation
+  SELECT id, capacity_total, capacity_reserved INTO v_slot, v_total, v_reserved
+  FROM clinic_capacity_slots
+  ORDER BY slot_starts_at
+  LIMIT 1
+  FOR UPDATE;
+
+  UPDATE clinic_capacity_slots SET capacity_reserved = capacity_total - 1 WHERE id = v_slot;
+  SELECT id INTO v_svc FROM clinic_services WHERE code = 'GEN';
+  SELECT id INTO v_patient FROM patients WHERE id = '10000000-0000-4000-8000-000000000003';
+
+  v_a := reserve_appointment_capacity(v_slot, v_patient, v_svc, NULL, NULL, v_recv, TRUE, 'cap-last');
+  BEGIN
+    v_b := reserve_appointment_capacity(v_slot, v_patient, v_svc, NULL, NULL, v_recv, TRUE, 'cap-overflow');
+    RAISE EXCEPTION 'capacity_overflow_should_fail';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM = 'capacity_overflow_should_fail' THEN RAISE; END IF;
+      IF SQLERRM NOT ILIKE '%capacity_unavailable%' THEN
+        RAISE EXCEPTION 'capacity_overflow_unexpected: %', SQLERRM;
+      END IF;
+  END;
+
+  -- Named-doctor reservations do not double-count capacity
+  UPDATE clinic_capacity_slots SET capacity_reserved = 0, capacity_total = 2 WHERE id = v_slot;
+  v_a := reserve_appointment_capacity(v_slot, v_patient, v_svc, v_doc, NULL, v_recv, TRUE, 'named-doc');
+  SELECT capacity_reserved INTO v_reserved FROM clinic_capacity_slots WHERE id = v_slot;
+  IF v_reserved <> 1 THEN
+    RAISE EXCEPTION 'named_doctor_double_count: reserved=%', v_reserved;
+  END IF;
+
+  -- Invalid queue transitions rejected (wrong expected status)
+  SELECT id INTO v_ticket FROM queue_tickets WHERE visit_id = v_visit;
+  UPDATE queue_tickets SET status = 'waiting' WHERE id = v_ticket;
+  v_ok := transition_queue_ticket(v_ticket, 'called', 'with_nurse', v_nurse, NULL);
+  IF v_ok THEN RAISE EXCEPTION 'invalid_transition_should_fail'; END IF;
+
+  -- Valid role-agnostic transition currently allowed (document unresolved role policy)
+  v_ok := transition_queue_ticket(v_ticket, 'waiting', 'called', v_nurse, NULL);
+  IF NOT v_ok THEN RAISE EXCEPTION 'valid_transition_failed'; END IF;
+
+  -- Audit history cannot be modified by unauthorized users
+  BEGIN
+    SET LOCAL ROLE authenticated;
+    UPDATE audit_events SET action = 'tampered' WHERE TRUE;
+    RESET ROLE;
+    RAISE EXCEPTION 'audit_update_should_deny';
+  EXCEPTION
+    WHEN insufficient_privilege THEN RESET ROLE;
+    WHEN OTHERS THEN
+      RESET ROLE;
+      IF SQLERRM = 'audit_update_should_deny' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    SET LOCAL ROLE anon;
+    DELETE FROM audit_events WHERE TRUE;
+    RESET ROLE;
+    RAISE EXCEPTION 'audit_delete_should_deny';
+  EXCEPTION
+    WHEN insufficient_privilege THEN RESET ROLE;
+    WHEN OTHERS THEN
+      RESET ROLE;
+      IF SQLERRM = 'audit_delete_should_deny' THEN RAISE; END IF;
+  END;
+END $$;
+
+SELECT 'cf03_ok' AS result;

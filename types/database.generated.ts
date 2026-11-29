@@ -1,0 +1,459 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "appointments": {
+                  Row: {
+                    "arrived_at": string | null,"auto_confirmed": boolean,"booked_at": string,"booked_by_staff_id": string | null,"cancelled_at": string | null,"capacity_slot_id": string,"confirmation_note": string | null,"created_at": string,"follow_up_from_doctor_staff_id": string | null,"id": string,"patient_id": string,"preferred_doctor_staff_id": string | null,"service_id": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id": string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"patient_id": string,"preferred_doctor_staff_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "arrived_at"?: string | null,"auto_confirmed"?: boolean,"booked_at"?: string,"booked_by_staff_id"?: string | null,"cancelled_at"?: string | null,"capacity_slot_id"?: string,"confirmation_note"?: string | null,"created_at"?: string,"follow_up_from_doctor_staff_id"?: string | null,"id"?: string,"patient_id"?: string,"preferred_doctor_staff_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "appointments_booked_by_staff_id_fkey"
+      columns: ["booked_by_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_capacity_slot_id_fkey"
+      columns: ["capacity_slot_id"]
+isOneToOne: false
+      referencedRelation: "clinic_capacity_slots"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_follow_up_from_doctor_staff_id_fkey"
+      columns: ["follow_up_from_doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_preferred_doctor_staff_id_fkey"
+      columns: ["preferred_doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "clinic_services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_events": {
+                  Row: {
+                    "action": string,"actor_staff_id": string | null,"after_data": Json | null,"before_data": Json | null,"created_at": string,"entity_id": string | null,"entity_table": string,"id": number,"ip_address": unknown,"user_agent": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_staff_id"?: string | null,"after_data"?: Json | null,"before_data"?: Json | null,"created_at"?: string,"entity_id"?: string | null,"entity_table": string,"id"?: number,"ip_address"?: unknown,"user_agent"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_staff_id"?: string | null,"after_data"?: Json | null,"before_data"?: Json | null,"created_at"?: string,"entity_id"?: string | null,"entity_table"?: string,"id"?: number,"ip_address"?: unknown,"user_agent"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_events_actor_staff_id_fkey"
+      columns: ["actor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"clinic_capacity_slots": {
+                  Row: {
+                    "capacity_reserved": number,"capacity_total": number,"created_at": string,"id": string,"service_id": string,"slot_ends_at": string,"slot_starts_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capacity_reserved"?: number,"capacity_total": number,"created_at"?: string,"id"?: string,"service_id": string,"slot_ends_at": string,"slot_starts_at": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "capacity_reserved"?: number,"capacity_total"?: number,"created_at"?: string,"id"?: string,"service_id"?: string,"slot_ends_at"?: string,"slot_starts_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "clinic_capacity_slots_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "clinic_services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"clinic_services": {
+                  Row: {
+                    "code": string,"created_at": string,"default_duration_minutes": number,"id": string,"is_active": boolean,"name": string,"requires_doctor": boolean,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"default_duration_minutes": number,"id"?: string,"is_active"?: boolean,"name": string,"requires_doctor"?: boolean,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"default_duration_minutes"?: number,"id"?: string,"is_active"?: boolean,"name"?: string,"requires_doctor"?: boolean,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"doctor_availability": {
+                  Row: {
+                    "capacity_override": number | null,"created_at": string,"doctor_staff_id": string,"ends_at": string,"id": string,"is_active": boolean,"room_id": string | null,"service_id": string | null,"starts_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capacity_override"?: number | null,"created_at"?: string,"doctor_staff_id": string,"ends_at": string,"id"?: string,"is_active"?: boolean,"room_id"?: string | null,"service_id"?: string | null,"starts_at": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "capacity_override"?: number | null,"created_at"?: string,"doctor_staff_id"?: string,"ends_at"?: string,"id"?: string,"is_active"?: boolean,"room_id"?: string | null,"service_id"?: string | null,"starts_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "doctor_availability_doctor_staff_id_fkey"
+      columns: ["doctor_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "doctor_availability_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "doctor_availability_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "clinic_services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"patient_verification_sessions": {
+                  Row: {
+                    "attempt_count": number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at": string | null,"created_at": string,"expires_at": string,"id": string,"max_attempts": number,"patient_id": string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"challenge_hash": string,"channel": Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"expires_at": string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose": Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"challenge_hash"?: string,"channel"?: Database["public"]['Enums']["verification_channel"],"consumed_at"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"max_attempts"?: number,"patient_id"?: string | null,"purpose"?: Database["public"]['Enums']["verification_purpose"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_verification_sessions_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"patients": {
+                  Row: {
+                    "created_at": string,"date_of_birth": string,"email": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"first_name": string,"id": string,"last_name": string,"phone_e164": string | null,"phone_last4": string | null,"sex": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"date_of_birth": string,"email"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name": string,"id"?: string,"last_name": string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"date_of_birth"?: string,"email"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"first_name"?: string,"id"?: string,"last_name"?: string,"phone_e164"?: string | null,"phone_last4"?: never,"sex"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"queue_tickets": {
+                  Row: {
+                    "called_at": string | null,"clinic_day": string,"completed_at": string | null,"created_at": string,"current_room_id": string | null,"id": string,"no_show_at": string | null,"sequence_no": number,"status": Database["public"]['Enums']["queue_ticket_status"],"ticket_code": string,"updated_at": string,"visit_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "called_at"?: string | null,"clinic_day": string,"completed_at"?: string | null,"created_at"?: string,"current_room_id"?: string | null,"id"?: string,"no_show_at"?: string | null,"sequence_no": number,"status"?: Database["public"]['Enums']["queue_ticket_status"],"ticket_code": string,"updated_at"?: string,"visit_id": string
+                  }
+                  Update: {
+                    "called_at"?: string | null,"clinic_day"?: string,"completed_at"?: string | null,"created_at"?: string,"current_room_id"?: string | null,"id"?: string,"no_show_at"?: string | null,"sequence_no"?: number,"status"?: Database["public"]['Enums']["queue_ticket_status"],"ticket_code"?: string,"updated_at"?: string,"visit_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "queue_tickets_current_room_id_fkey"
+      columns: ["current_room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "queue_tickets_visit_id_fkey"
+      columns: ["visit_id"]
+isOneToOne: true
+      referencedRelation: "visits"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rooms": {
+                  Row: {
+                    "created_at": string,"display_name": string,"id": string,"is_active": boolean,"room_code": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name": string,"id"?: string,"is_active"?: boolean,"room_code": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string,"id"?: string,"is_active"?: boolean,"room_code"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"staff_profiles": {
+                  Row: {
+                    "auth_user_id": string | null,"created_at": string,"email": string,"first_name": string,"id": string,"is_active": boolean,"last_name": string,"role": Database["public"]['Enums']["staff_role"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"email": string,"first_name": string,"id"?: string,"is_active"?: boolean,"last_name": string,"role": Database["public"]['Enums']["staff_role"],"updated_at"?: string
+                  }
+                  Update: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"email"?: string,"first_name"?: string,"id"?: string,"is_active"?: boolean,"last_name"?: string,"role"?: Database["public"]['Enums']["staff_role"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"staff_sessions": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"id": string,"revoked_at": string | null,"session_token_hash": string,"staff_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at": string,"id"?: string,"revoked_at"?: string | null,"session_token_hash": string,"staff_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"id"?: string,"revoked_at"?: string | null,"session_token_hash"?: string,"staff_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_sessions_staff_id_fkey"
+      columns: ["staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ticket_day_counters": {
+                  Row: {
+                    "clinic_day": string,"last_sequence": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinic_day": string,"last_sequence"?: number
+                  }
+                  Update: {
+                    "clinic_day"?: string,"last_sequence"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"visits": {
+                  Row: {
+                    "appointment_id": string | null,"arrived_at": string,"created_at": string,"id": string,"patient_id": string,"reception_confirmed_by_staff_id": string | null,"service_id": string,"status": Database["public"]['Enums']["visit_status"],"triage_notes": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "appointment_id"?: string | null,"arrived_at"?: string,"created_at"?: string,"id"?: string,"patient_id": string,"reception_confirmed_by_staff_id"?: string | null,"service_id": string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string | null,"arrived_at"?: string,"created_at"?: string,"id"?: string,"patient_id"?: string,"reception_confirmed_by_staff_id"?: string | null,"service_id"?: string,"status"?: Database["public"]['Enums']["visit_status"],"triage_notes"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "visits_appointment_id_fkey"
+      columns: ["appointment_id"]
+isOneToOne: true
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visits_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visits_reception_confirmed_by_staff_id_fkey"
+      columns: ["reception_confirmed_by_staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visits_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "clinic_services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            "public_queue_display": {
+                  Row: {
+                    "destination_room": string | null,"sequence_no": number,"status": Database["public"]['Enums']["queue_ticket_status"],"ticket_code": string,"ticket_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Functions: {
+            "create_visit_ticket":
+{ Args: { "p_prefix"?: string,"p_visit_id": string }; Returns: {
+              "out_sequence_no": number,"out_ticket_code": string,"out_ticket_id": string
+            }[]
+                           },
+"current_staff_role":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["staff_role"]
+                           },
+"is_active_staff":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"next_ticket_sequence":
+{ Args: { "p_clinic_day": string }; Returns: number
+                           },
+"reserve_appointment_capacity":
+{ Args: { "p_auto_confirmed"?: boolean,"p_booked_by_staff_id"?: string,"p_confirmation_note"?: string,"p_follow_up_from_doctor_staff_id"?: string,"p_patient_id": string,"p_preferred_doctor_staff_id"?: string,"p_service_id": string,"p_slot_id": string }; Returns: string
+                           },
+"transition_queue_ticket":
+{ Args: { "p_expected_status": Database["public"]['Enums']["queue_ticket_status"],"p_next_status": Database["public"]['Enums']["queue_ticket_status"],"p_room_id"?: string,"p_staff_id": string,"p_ticket_id": string }; Returns: boolean
+                           }
+          }
+          Enums: {
+            "appointment_status": "pending"|"confirmed"|"cancelled"|"arrived"|"in_service"|"completed"|"no_show","queue_ticket_status": "waiting"|"called"|"with_nurse"|"with_doctor"|"completed"|"cancelled"|"no_show","staff_role": "admin"|"receptionist"|"nurse"|"doctor","verification_channel": "sms"|"voice"|"email","verification_purpose": "patient_portal"|"booking_lookup"|"visit_lookup","visit_status": "arrived"|"queued"|"called"|"in_service"|"completed"|"cancelled"|"no_show"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "appointment_status": ["pending", "confirmed", "cancelled", "arrived", "in_service", "completed", "no_show"],"queue_ticket_status": ["waiting", "called", "with_nurse", "with_doctor", "completed", "cancelled", "no_show"],"staff_role": ["admin", "receptionist", "nurse", "doctor"],"verification_channel": ["sms", "voice", "email"],"verification_purpose": ["patient_portal", "booking_lookup", "visit_lookup"],"visit_status": ["arrived", "queued", "called", "in_service", "completed", "cancelled", "no_show"]
+          }
+        }
+} as const

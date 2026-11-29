@@ -37,8 +37,8 @@ SQL migrations in order (see [`supabase/MIGRATIONS.md`](supabase/MIGRATIONS.md))
    - `supabase/migrations/018_queue_clinic_date.sql`
 3. Enable **Realtime** on the `queue` and `checkins` tables (done by migrations)
 4. Create admin user in **Authentication → Users**:
-   - Email: `admin@clinic.com`
-   - Password: `admin123` (change immediately)
+   - Email: use a unique admin email for your environment.
+   - Password: use a strong generated password (do not use predictable defaults).
    - Set **`app_metadata`** (not user_metadata) via Supabase dashboard or service-role API:
      ```json
      { "staff_role": "admin", "staff_first_name": "Admin", "staff_last_name": "User" }

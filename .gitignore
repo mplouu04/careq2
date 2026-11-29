@@ -9,6 +9,9 @@
 /test-results/
 /playwright-report/
 /blob-report/
+/graphify-out/
+/.cache/
+.cache/
 
 # next.js
 /.next/
@@ -31,6 +34,10 @@ yarn-error.log*
 
 # vercel
 .vercel
+.supabase/
+supabase/.temp/
+supabase/.branches/
+supabase/config.local.toml
 
 # typescript
 *.tsbuildinfo

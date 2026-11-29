@@ -19,27 +19,21 @@ function readMigration(name: string): string {
   );
 }
 
-describe("staff Realtime publication (H2 guardrail)", () => {
-  it("migration 016 adds staff to supabase_realtime and sets REPLICA IDENTITY FULL", () => {
-    const src = readMigration("016_staff_realtime.sql");
-    expect(src).toMatch(
-      /ALTER PUBLICATION supabase_realtime ADD TABLE staff\s*;/i
-    );
-    expect(src).toMatch(/ALTER TABLE staff REPLICA IDENTITY FULL\s*;/i);
+describe("CF-03 security baseline guardrail", () => {
+  it("RLS migration enables deny-by-default protections on staff and queue tables", () => {
+    const src = readMigration("1002_cf03_rls_policies.sql");
+    expect(src).toMatch(/ALTER TABLE staff_profiles ENABLE ROW LEVEL SECURITY\s*;/i);
+    expect(src).toMatch(/ALTER TABLE queue_tickets ENABLE ROW LEVEL SECURITY\s*;/i);
+    expect(src).toMatch(/CREATE POLICY queue_tickets_staff_rw ON queue_tickets/i);
   });
 });
 
-describe("auth.users trigger is INSERT-only (H5 guardrail)", () => {
-  it("migration 021 drops on_auth_user_updated and rewrites handler as INSERT-only", () => {
-    const src = readMigration("021_staff_trigger_insert_only.sql");
-
-    expect(src).toMatch(/DROP TRIGGER IF EXISTS on_auth_user_updated ON auth\.users/i);
-    expect(src).toMatch(
-      /CREATE TRIGGER on_auth_user_created\s+AFTER INSERT ON auth\.users/i
-    );
-    // Belt-and-suspenders: the file MUST NOT create a trigger that fires on UPDATE.
-    expect(src).not.toMatch(/CREATE TRIGGER[\s\S]+?BEFORE UPDATE ON auth\.users/i);
-    expect(src).not.toMatch(/CREATE TRIGGER[\s\S]+?AFTER UPDATE ON auth\.users/i);
+describe("CF-03 public display access guardrail", () => {
+  it("grants anon/authenticated read to the display view, not private base tables", () => {
+    const src = readMigration("1001_cf03_functions_and_grants.sql");
+    expect(src).toMatch(/CREATE OR REPLACE VIEW public_queue_display/i);
+    expect(src).toMatch(/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated/i);
+    expect(src).toMatch(/GRANT SELECT ON public_queue_display TO anon, authenticated/i);
   });
 });
 

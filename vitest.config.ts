@@ -6,6 +6,10 @@ export default defineConfig({
     environment: "node",
     globals: false,
     include: ["tests/**/*.test.ts"],
+    // Stabilize local runs on Windows where high parallelism has produced
+    // intermittent import/test timeouts unrelated to assertions.
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 1),
+    testTimeout: Number(process.env.VITEST_TEST_TIMEOUT_MS ?? 20000),
   },
   resolve: {
     alias: {

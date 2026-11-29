@@ -1,0 +1,35 @@
+# Secrets and local env
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+**/service-account*.json
+
+# Hosted / local runtime artifacts
+.vercel/
+.next/
+node_modules/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.turbo/
+
+# Database dumps / backups / sensitive exports
+*.dump
+*.sql.bak
+**/backups/
+**/patient-exports/
+**/phi/
+**/pii/
+
+# Tooling output (regenerable)
+graphify-out/
+.hallmark/
+**/sloplint-report*
+
+# Spec Kit working artifacts that may hold private notes
+.specify/features/
+.specify/bugs/
+.specify/assessments/
