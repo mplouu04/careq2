@@ -1,20 +1,9 @@
-import { withStaffAuth } from "@/lib/api/with-auth";
-import { getClientIp } from "@/lib/rate-limit";
-import { markDone } from "@/lib/services/queue.service";
-import { jsonServiceResult, parseQueueIdParam } from "@/lib/api/queue-commands";
+import { withLegacyUnavailable } from "@/lib/api/legacy-guard";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withStaffAuth(async (request: Request, context?: { params?: Record<string, string> }) => {
-  const parsedId = parseQueueIdParam(context?.params);
-  if ("error" in parsedId) return parsedId.error;
-
-  const staffSession = (request as Request & { staffSession?: { userId: string } }).staffSession!;
-  const result = await markDone({
-    queueId: parsedId.queueId,
-    userId: staffSession.userId,
-    ip: getClientIp(request),
-  });
-
-  return jsonServiceResult(result);
-});
+/** Legacy queue mutation — disabled on CF-03 schema. Use POST /api/queue/transition. */
+export const POST = withLegacyUnavailable("Legacy queue mutation");
+export const PUT = withLegacyUnavailable("Legacy queue mutation");
+export const PATCH = withLegacyUnavailable("Legacy queue mutation");
+export const DELETE = withLegacyUnavailable("Legacy queue mutation");

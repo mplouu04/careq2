@@ -126,7 +126,8 @@ BEGIN
       END IF;
   END;
 
-  -- Concurrent appointment capacity allocation
+  -- Sequential capacity exhaustion (two reserves in one transaction).
+  -- Real simultaneous multi-session concurrency remains a CF-04C requirement.
   SELECT id, capacity_total, capacity_reserved INTO v_slot, v_total, v_reserved
   FROM clinic_capacity_slots
   ORDER BY slot_starts_at
@@ -163,7 +164,7 @@ BEGIN
   v_ok := transition_queue_ticket(v_ticket, 'called', 'with_nurse', v_nurse, NULL);
   IF v_ok THEN RAISE EXCEPTION 'invalid_transition_should_fail'; END IF;
 
-  -- Valid role-agnostic transition currently allowed (document unresolved role policy)
+  -- Nurse may call waiting -> called (role-gated)
   v_ok := transition_queue_ticket(v_ticket, 'waiting', 'called', v_nurse, NULL);
   IF NOT v_ok THEN RAISE EXCEPTION 'valid_transition_failed'; END IF;
 

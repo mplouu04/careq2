@@ -229,26 +229,6 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
-                },"staff_sessions": {
-                  Row: {
-                    "created_at": string,"expires_at": string,"id": string,"revoked_at": string | null,"session_token_hash": string,"staff_id": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"expires_at": string,"id"?: string,"revoked_at"?: string | null,"session_token_hash": string,"staff_id": string,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"expires_at"?: string,"id"?: string,"revoked_at"?: string | null,"session_token_hash"?: string,"staff_id"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "staff_sessions_staff_id_fkey"
-      columns: ["staff_id"]
-isOneToOne: false
-      referencedRelation: "staff_profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"ticket_day_counters": {
                   Row: {
                     "clinic_day": string,"last_sequence": number

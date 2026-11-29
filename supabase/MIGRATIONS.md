@@ -12,6 +12,7 @@ Legacy migrations are preserved in Git history and archived at:
 2. `1001_cf03_functions_and_grants.sql` - transactional functions + least-privilege grants
 3. `1002_cf03_rls_policies.sql` - deny-by-default RLS and staff-gated policies
 4. `1003_cf03_reference_data.sql` - stable reference rows (services/rooms)
+5. `1005_cf04a_auth_hardening.sql` - drop staff_sessions; role-gated queue transitions
 
 ## Local fictional fixtures
 

@@ -2,13 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { getEnvSafe } from "@/lib/env";
 
 /**
- * Service-role client for API routes (bypasses RLS). Never expose to the browser.
- *
- * Important: Next.js App Router patches global `fetch` and can cache GET requests
- * to PostgREST across invocations. That produced stale `/api/doctors` responses
- * (is_active=false) while SQL + `/api/admin/staff` already showed true — CDN
- * headers were MISS/no-store, so the bug was the Data Cache on the Supabase
- * HTTP call itself. Force `cache: 'no-store'` on every admin-client fetch.
+ * Legacy privileged client (untyped against CF-03).
+ * Prefer createServiceClient from @/lib/supabase/service for new CF-03 code.
+ * Service-role bypasses RLS — never import from client bundles.
  */
 export function createAdminClient() {
   const env = getEnvSafe();

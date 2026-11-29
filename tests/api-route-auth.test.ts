@@ -13,12 +13,21 @@ type AuthKind =
 
 /** Expected auth posture per route file (relative to app/api). */
 const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
-  "patient-verify/route.ts": { kind: "public-rate-limited", notes: "kiosk identity check" },
+  "patient-verify/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled — DOB/phone is not authentication (410)",
+  },
+  "checkin/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled legacy check-in (410)",
+  },
   "patients/route.ts": { kind: "mixed", notes: "GET staff-only; POST public registration" },
-  "checkin/route.ts": { kind: "public-rate-limited" },
   "queue/public/route.ts": { kind: "mixed", notes: "GET public display; POST staff auto-complete" },
   "queue/route.ts": { kind: "mixed", notes: "GET ?ref= public; full list staff-only" },
-  "appointments/route.ts": { kind: "mixed", notes: "patient lookup public; staff list protected" },
+  "appointments/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled legacy appointments (410); CF-04C rewrite",
+  },
   "appointments/[ref]/route.ts": { kind: "public-rate-limited" },
   "doctors/route.ts": { kind: "public-rate-limited" },
   "doctors/availability/route.ts": { kind: "public-rate-limited" },
@@ -26,6 +35,16 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
   "rooms/route.ts": { kind: "mixed", notes: "active rooms public; ?all=1 staff" },
   "health/route.ts": { kind: "public-rate-limited" },
   "auth/register/route.ts": { kind: "public", notes: "always 405" },
+  "auth/login/route.ts": {
+    kind: "public-rate-limited",
+    notes: "staff login POST; credentials in body only",
+  },
+  "auth/logout/route.ts": { kind: "public", notes: "clears Auth session cookies" },
+  "auth/session/route.ts": { kind: "staff", notes: "verified Auth + active staff_profiles" },
+  "queue/transition/route.ts": {
+    kind: "staff",
+    notes: "clinical roles; actor from session; spoof staffId rejected",
+  },
   "push/subscribe/route.ts": {
     kind: "public-rate-limited",
     notes: "Web Push subscribe/unsubscribe for queue turn alerts",
@@ -39,16 +58,46 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     notes: "confirm email verification code",
   },
   "queue/analytics/route.ts": { kind: "staff" },
-  "queue/actions/route.ts": { kind: "staff" },
-  "queue/[id]/call/route.ts": { kind: "staff" },
-  "queue/[id]/done/route.ts": { kind: "staff" },
-  "queue/[id]/skip/route.ts": { kind: "staff" },
-  "queue/[id]/recall/route.ts": { kind: "staff" },
-  "queue/[id]/no-show/route.ts": { kind: "staff" },
-  "queue/[id]/present/route.ts": { kind: "staff" },
-  "queue/[id]/return/route.ts": { kind: "staff" },
-  "queue/[id]/pull-nurse/route.ts": { kind: "staff" },
-  "queue/[id]/complete-triage/route.ts": { kind: "staff" },
+  "queue/actions/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled legacy queue actions (410)",
+  },
+  "queue/[id]/call/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/done/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/skip/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/recall/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/no-show/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/present/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/return/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/pull-nurse/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
+  "queue/[id]/complete-triage/route.ts": {
+    kind: "public",
+    notes: "CF-04A disabled; use /api/queue/transition",
+  },
   "admin/doctors/route.ts": { kind: "staff", notes: "admin role required" },
   "admin/staff/route.ts": { kind: "staff", notes: "admin role required" },
   "admin/settings/route.ts": { kind: "staff", notes: "admin role required" },
@@ -94,7 +143,9 @@ describe("API route auth inventory", () => {
     for (const file of staffOnly) {
       const src = readRoute(file);
       const hasGuard =
-        src.includes("withStaffAuth") || src.includes("requireStaff");
+        src.includes("withStaffAuth") ||
+        src.includes("requireStaff") ||
+        src.includes("getStaffSession");
       expect(hasGuard, `${file} should require staff auth`).toBe(true);
     }
   });
@@ -110,7 +161,7 @@ describe("API route auth inventory", () => {
     }
   });
 
-  it("public-rate-limited routes use withRateLimit or withPatientVerifyRateLimit", () => {
+  it("public-rate-limited routes use withRateLimit, withPatientVerifyRateLimit, or checkRateLimit", () => {
     const publicLimited = Object.entries(ROUTE_AUTH)
       .filter(([, v]) => v.kind === "public-rate-limited")
       .map(([k]) => k);
@@ -118,7 +169,9 @@ describe("API route auth inventory", () => {
     for (const file of publicLimited) {
       const src = readRoute(file);
       const hasRateLimit =
-        src.includes("withRateLimit") || src.includes("withPatientVerifyRateLimit");
+        src.includes("withRateLimit") ||
+        src.includes("withPatientVerifyRateLimit") ||
+        src.includes("checkRateLimit");
       expect(hasRateLimit, `${file} should be rate-limited`).toBe(true);
     }
   });

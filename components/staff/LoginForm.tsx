@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, Eye, EyeOff, Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { CareqButton, FormLabel, FormInput, FormError } from "@/components/careq";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
- * Staff login — self-registration is not allowed; only admins create staff accounts.
+ * Staff login — credentials submitted via POST body only (never query string).
+ * Active staff verification happens server-side against staff_profiles.
  */
 export function LoginForm() {
   const router = useRouter();
@@ -29,51 +29,35 @@ export function LoginForm() {
     setError(null);
     try {
       const fd = new FormData(e.currentTarget);
-      const supabase = createClient();
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: fd.get("email") as string,
-        password: fd.get("password") as string,
+      const email = String(fd.get("email") ?? "");
+      const password = String(fd.get("password") ?? "");
+
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
       });
-      if (authError) {
-        if (authError.message.toLowerCase().includes("invalid")) {
-          setError("Password is incorrect or user not found.");
-        } else {
-          setError(authError.message);
-        }
-        return;
-      }
 
-      const user = authData.user;
-      if (!user) {
-        setError("Password is incorrect or user not found.");
-        return;
-      }
+      const payload = (await res.json().catch(() => null)) as
+        | { error?: string; ok?: boolean }
+        | null;
 
-      const metadataInactive = user.app_metadata?.staff_active === false;
-      const { data: staffRow } = await supabase
-        .from("staff")
-        .select("is_active")
-        .eq("id", user.id)
-        .maybeSingle<{ is_active: boolean }>();
-
-      if (metadataInactive || staffRow?.is_active === false) {
-        await supabase.auth.signOut();
-        setError("Your account has been deactivated. Contact your clinic administrator.");
+      if (!res.ok) {
+        setError(payload?.error ?? "Unable to sign in.");
         return;
       }
 
       router.push(redirect);
       router.refresh();
-    } catch (err) {
+    } catch {
       setError("Unable to connect. Please check your connection and try again.");
-      console.error("Login error:", err);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={login} className="space-y-4">
+    <form method="post" action="/api/auth/login" onSubmit={login} className="space-y-4" autoComplete="on">
       {error && <FormError message={error} />}
 
       <div>
@@ -83,8 +67,10 @@ export function LoginForm() {
           name="email"
           type="email"
           required
-          autoComplete="email"
+          autoComplete="username"
+          spellCheck={false}
           placeholder="you@clinic.com"
+          enterKeyHint="next"
           aria-describedby={error ? "login-error" : undefined}
         />
       </div>
@@ -99,6 +85,7 @@ export function LoginForm() {
             required
             autoComplete="current-password"
             className="rounded-r-none border-r-0"
+            enterKeyHint="done"
           />
           <Button
             type="button"

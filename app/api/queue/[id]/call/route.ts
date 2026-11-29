@@ -1,27 +1,9 @@
-import { withStaffAuth } from "@/lib/api/with-auth";
-import { parseJsonBody } from "@/lib/api/parse-body";
-import { getClientIp } from "@/lib/rate-limit";
-import { QueueCallBodySchema } from "@/lib/schemas/admin";
-import { callNextPatient } from "@/lib/services/queue.service";
-import { jsonServiceResult, parseQueueIdParam } from "@/lib/api/queue-commands";
+import { withLegacyUnavailable } from "@/lib/api/legacy-guard";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withStaffAuth(async (request: Request, context?: { params?: Record<string, string> }) => {
-  const parsedId = parseQueueIdParam(context?.params);
-  if ("error" in parsedId) return parsedId.error;
-
-  const parsed = await parseJsonBody(request, QueueCallBodySchema);
-  if ("error" in parsed) return parsed.error;
-
-  const staffSession = (request as Request & { staffSession?: { userId: string } }).staffSession!;
-  const result = await callNextPatient({
-    queueId: parsedId.queueId,
-    doctorId: parsed.data.doctorId,
-    roomNumber: parsed.data.roomNumber,
-    userId: staffSession.userId,
-    ip: getClientIp(request),
-  });
-
-  return jsonServiceResult(result);
-});
+/** Legacy queue mutation — disabled on CF-03 schema. Use POST /api/queue/transition. */
+export const POST = withLegacyUnavailable("Legacy queue mutation");
+export const PUT = withLegacyUnavailable("Legacy queue mutation");
+export const PATCH = withLegacyUnavailable("Legacy queue mutation");
+export const DELETE = withLegacyUnavailable("Legacy queue mutation");

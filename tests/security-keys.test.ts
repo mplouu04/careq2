@@ -52,14 +52,25 @@ describe("Supabase service-role key guardrails", () => {
     expect(violations).toEqual([]);
   });
 
-  it("lib/supabase/client.ts only uses NEXT_PUBLIC Supabase env vars", () => {
+  it("browser Supabase client only uses NEXT_PUBLIC Supabase env vars", () => {
     const clientPath = path.join(ROOT, "lib/supabase/client.ts");
-    const src = fs.readFileSync(clientPath, "utf8");
+    const browserPath = path.join(ROOT, "lib/supabase/browser.ts");
+    const publicEnvPath = path.join(ROOT, "lib/supabase/public-env.ts");
+    const clientSrc = fs.readFileSync(clientPath, "utf8");
+    const browserSrc = fs.readFileSync(browserPath, "utf8");
+    const publicEnvSrc = fs.readFileSync(publicEnvPath, "utf8");
 
-    expect(src).toMatch(/NEXT_PUBLIC_SUPABASE_URL/);
-    expect(src).toMatch(/NEXT_PUBLIC_SUPABASE_ANON_KEY/);
-    expect(src).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
-    expect(src).not.toMatch(/createAdminClient/);
+    expect(clientSrc).toMatch(/createBrowserSupabaseClient/);
+    expect(clientSrc).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(clientSrc).not.toMatch(/createAdminClient|createServiceClient/);
+
+    expect(publicEnvSrc).toMatch(/NEXT_PUBLIC_SUPABASE_URL/);
+    expect(publicEnvSrc).toMatch(/NEXT_PUBLIC_SUPABASE_ANON_KEY/);
+    expect(publicEnvSrc).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+
+    expect(browserSrc).toMatch(/getPublicSupabaseEnv/);
+    expect(browserSrc).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(browserSrc).not.toMatch(/createAdminClient|createServiceClient/);
   });
 
   it("env schema keeps service role key server-only (no NEXT_PUBLIC prefix)", () => {

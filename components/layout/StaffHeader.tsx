@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { Menu, X, LogOut } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { StaffProfile } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -20,8 +19,7 @@ export function StaffHeader({ staff }: { staff: StaffProfile }) {
 
   async function logout() {
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+      await fetch("/api/auth/logout", { method: "POST" });
     } catch {
       // Proceed to login regardless
     }

@@ -1,3 +1,8 @@
+/**
+ * @deprecated CF-03 — obsolete handwritten schema (staff/checkins/queue).
+ * New application code must import from `@/types/database` (generated).
+ * Do not extend this file. Remove when legacy services are rewritten (CF-04B+).
+ */
 export type Json =
   | string
   | number
