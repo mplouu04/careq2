@@ -7,23 +7,18 @@ import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
-/** Trimmed patient nav: Home / Book / Track */
+/** Patient-only public nav. Staff login stays on /login, not here. */
 const NAV_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/patient/book", label: "Book", match: "/patient/verify" },
+  { href: "/patient/book", label: "Book" },
+  { href: "/patient/here", label: "I'm here" },
   { href: "/patient/track", label: "Track" },
+  { href: "/patient/visits", label: "My visits" },
 ] as const;
 
-function isNavActive(
-  href: string,
-  pathname: string,
-  match?: string
-): boolean {
-  if (href === "/") {
-    return pathname === "/";
-  }
-  if (match && pathname.startsWith(match)) return true;
-  return pathname.startsWith(href);
+function isNavActive(href: string, pathname: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function PublicHeader() {
@@ -53,23 +48,19 @@ export function PublicHeader() {
   const navLinkClass = (active: boolean) =>
     cn(
       "flex min-h-11 items-center text-body-md font-medium transition-colors duration-micro",
-      active ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+      active ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground"
     );
 
   return (
     <header className="careq-navbar sticky top-0 z-50">
-      <div className="max-w-careq mx-auto px-margin-mobile md:px-margin-desktop flex items-center justify-between min-h-16 h-auto md:h-16 py-2 md:py-0 gap-2">
-        <div className="flex items-center gap-md md:gap-lg min-w-0 flex-1">
-          <Link href="/" className="text-headline-md font-bold text-primary shrink-0">
+      <div className="mx-auto flex h-auto min-h-16 max-w-careq items-center justify-between gap-2 px-margin-mobile py-2 md:h-16 md:px-margin-desktop md:py-0">
+        <div className="flex min-w-0 flex-1 items-center gap-md md:gap-lg">
+          <Link href="/" className="shrink-0 text-headline-md font-bold text-primary">
             CAREQ
           </Link>
-          <nav
-            className="hidden md:flex items-center gap-md xl:gap-lg"
-            aria-label="Main"
-          >
-            {NAV_LINKS.map(({ href, label, ...rest }) => {
-              const match = "match" in rest ? rest.match : undefined;
-              const active = isNavActive(href, pathname, match);
+          <nav className="hidden items-center gap-md md:flex xl:gap-lg" aria-label="Main">
+            {NAV_LINKS.map(({ href, label }) => {
+              const active = isNavActive(href, pathname);
               return (
                 <Link
                   key={href}
@@ -84,19 +75,16 @@ export function PublicHeader() {
           </nav>
         </div>
 
-        <div className="hidden sm:flex items-center gap-md shrink-0">
-          <Link href="/checkin" className={buttonVariants()}>
+        <div className="hidden shrink-0 sm:block">
+          <Link href="/patient/here" className={buttonVariants()}>
             I&apos;m here
-          </Link>
-          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
-            Staff login
           </Link>
         </div>
 
         <button
           ref={toggleRef}
           type="button"
-          className="md:hidden text-primary p-2 rounded-lg hover:bg-muted transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-primary transition-colors hover:bg-muted md:hidden"
           onClick={() => setMenuOpen((o) => !o)}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
@@ -110,35 +98,22 @@ export function PublicHeader() {
         <nav
           ref={menuRef}
           id="mobile-nav"
-          className="md:hidden border-t border-border bg-card flex flex-col"
+          className="flex flex-col border-t border-border bg-card md:hidden"
           aria-label="Mobile"
         >
-          {NAV_LINKS.map(({ href, label, ...rest }) => {
-            const match = "match" in rest ? rest.match : undefined;
-            const active = isNavActive(href, pathname, match);
+          {NAV_LINKS.map(({ href, label }) => {
+            const active = isNavActive(href, pathname);
             return (
               <Link
                 key={href}
                 href={href}
-                className={cn("px-4 border-b border-border", navLinkClass(active))}
+                className={cn("border-b border-border px-4", navLinkClass(active))}
                 aria-current={active ? "page" : undefined}
               >
                 {label}
               </Link>
             );
           })}
-          <Link
-            href="/checkin"
-            className="px-4 py-3 text-body-md font-semibold text-primary border-b border-border min-h-[44px] flex items-center"
-          >
-            I&apos;m here
-          </Link>
-          <Link
-            href="/login"
-            className="px-4 py-3 text-body-md text-on-surface-variant hover:text-primary min-h-[44px] flex items-center sm:hidden"
-          >
-            Staff login
-          </Link>
         </nav>
       )}
     </header>

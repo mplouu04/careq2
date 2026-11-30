@@ -78,8 +78,9 @@ export async function openSessionForVerifiedEmail(
   | { ok: true; patientId: string; sessionToken: string }
   | { ok: false; error: string; status: number }
 > {
-  const consumed = await consumeEmailProof(proofToken);
-  if (!consumed.ok) {
+  // Peek first so a missing profile does not burn the proof needed for registration.
+  const peeked = await peekEmailProof(proofToken);
+  if (!peeked.ok) {
     return { ok: false, error: "Verification expired. Request a new code.", status: 401 };
   }
 
@@ -87,7 +88,7 @@ export async function openSessionForVerifiedEmail(
   const { data: patient } = await service
     .from("patients")
     .select("id, email_verified_at, email_linked_by_staff_id")
-    .ilike("email", consumed.email)
+    .ilike("email", peeked.email)
     .maybeSingle();
 
   if (!patient) {
@@ -101,6 +102,11 @@ export async function openSessionForVerifiedEmail(
   // Existing email on file: require prior staff linkage or prior verification.
   if (!patient.email_verified_at && !patient.email_linked_by_staff_id) {
     return { ok: false, error: "Unable to sign in with this email.", status: 403 };
+  }
+
+  const consumed = await consumeEmailProof(proofToken);
+  if (!consumed.ok) {
+    return { ok: false, error: "Verification expired. Request a new code.", status: 401 };
   }
 
   await service

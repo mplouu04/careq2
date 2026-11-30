@@ -1,4 +1,5 @@
-import { CareqCard, PageHeader } from "@/components/careq";
+import { Suspense } from "react";
+import { CareqCard, LoadingState, PageHeader } from "@/components/careq";
 import { PatientVerifyFlow } from "@/components/patient/PatientVerifyFlow";
 
 export default function PatientVerifyPage() {
@@ -6,16 +7,15 @@ export default function PatientVerifyPage() {
     <>
       <PageHeader
         title="Verify your email"
-        subtitle="Confirm your email to create or open your clinic profile. Clinic staff can also register you in person without an online account."
+        subtitle="A one-time code proves you control the address. Reception can help if you have no email."
         backHref="/"
         backLabel="Home"
       />
       <CareqCard className="p-5 md:p-6">
-        <PatientVerifyFlow />
+        <Suspense fallback={<LoadingState label="Loading…" className="py-2" />}>
+          <PatientVerifyFlow />
+        </Suspense>
       </CareqCard>
-      <p className="mt-6 text-body-sm text-muted-foreground">
-        No smartphone or email? Ask reception to register you at the clinic.
-      </p>
     </>
   );
 }

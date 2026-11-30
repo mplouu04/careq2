@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { CareqButton, FormField, FormLabel, FormInput, FormError } from "@/components/careq";
-import { Button } from "@/components/ui/button";
+import { CareqButton, FormField, FormError, FormInput } from "@/components/careq";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { safePatientReturnTo } from "@/lib/patient/return-to";
 
 type Step = "email" | "code" | "register" | "done";
 
@@ -13,10 +15,15 @@ const patientHeaders = {
 };
 
 /**
- * Minimal patient email verification + registration/session open.
- * One primary action per step; autofill-friendly OTP field.
+ * Email OTP verify + registration. Preserves a validated return destination after success.
  */
 export function PatientVerifyFlow() {
+  const search = useSearchParams();
+  const returnTo = useMemo(
+    () => safePatientReturnTo(search.get("next")),
+    [search]
+  );
+
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -28,8 +35,20 @@ export function PatientVerifyFlow() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  async function requestCode(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    void (async () => {
+      const session = await fetch("/api/patient/session", {
+        headers: { "x-careq-patient": "1" },
+      });
+      if (session.ok) {
+        setStep("done");
+        setInfo("You are already verified on this device.");
+      }
+    })();
+  }, []);
+
+  async function requestCode(e?: React.FormEvent) {
+    e?.preventDefault();
     setLoading(true);
     setError(null);
     setInfo(null);
@@ -46,6 +65,7 @@ export function PatientVerifyFlow() {
       }
       setInfo("If that email can receive mail, a code is on the way. Check your inbox.");
       setStep("code");
+      setCode("");
     } catch {
       setError("Unable to connect. Try again.");
     } finally {
@@ -128,7 +148,7 @@ export function PatientVerifyFlow() {
       });
       setStep("email");
       setCode("");
-      setInfo("Signed out.");
+      setInfo("Signed out. Verify again when you need private records.");
     } finally {
       setLoading(false);
     }
@@ -170,11 +190,14 @@ export function PatientVerifyFlow() {
             {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Send code
           </CareqButton>
+          <p className="text-body-sm text-muted-foreground">
+            No smartphone or email? Reception can book and check you in at the front desk.
+          </p>
         </form>
       )}
 
       {step === "code" && (
-        <form onSubmit={confirmCode} className="space-y-4" method="post">
+        <form id="otp-form" onSubmit={confirmCode} className="space-y-4" method="post">
           <FormField
             id="patientCode"
             label="Verification code"
@@ -202,75 +225,88 @@ export function PatientVerifyFlow() {
             {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Verify code
           </CareqButton>
-          <button
-            type="button"
-            className="w-full min-h-11 text-body-sm text-primary underline underline-offset-4"
-            onClick={() => {
-              setStep("email");
-              setCode("");
-              setError(null);
-            }}
-          >
-            Use a different email
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              className="min-h-11 w-full text-body-sm text-primary underline underline-offset-4"
+              disabled={loading}
+              onClick={() => requestCode()}
+            >
+              Resend code
+            </button>
+            <button
+              type="button"
+              className="min-h-11 w-full text-body-sm text-muted-foreground underline underline-offset-4"
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError(null);
+              }}
+            >
+              Use a different email
+            </button>
+          </div>
+          <p className="text-body-sm text-muted-foreground">
+            Code expired? Resend, or ask reception for help if you cannot access email.
+          </p>
         </form>
       )}
 
       {step === "register" && (
         <form onSubmit={register} className="space-y-4" method="post">
-          <div>
-            <FormLabel htmlFor="firstName" required>
-              First name
-            </FormLabel>
-            <FormInput
-              id="firstName"
-              name="given-name"
-              autoComplete="given-name"
-              required
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-            />
-          </div>
-          <div>
-            <FormLabel htmlFor="lastName" required>
-              Last name
-            </FormLabel>
-            <FormInput
-              id="lastName"
-              name="family-name"
-              autoComplete="family-name"
-              required
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-            />
-          </div>
-          <div>
-            <FormLabel htmlFor="dob" required>
-              Date of birth
-            </FormLabel>
-            <FormInput
-              id="dob"
-              name="bday"
-              type="date"
-              autoComplete="bday"
-              required
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-            />
-          </div>
-          <div>
-            <FormLabel htmlFor="phone">Mobile phone (optional)</FormLabel>
-            <FormInput
-              id="phone"
-              name="tel"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+63…"
-            />
-          </div>
+          <FormField id="firstName" label="First name" required>
+            {(field) => (
+              <FormInput
+                {...field}
+                name="given-name"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+              />
+            )}
+          </FormField>
+          <FormField id="lastName" label="Last name" required>
+            {(field) => (
+              <FormInput
+                {...field}
+                name="family-name"
+                autoComplete="family-name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="dob"
+            label="Date of birth"
+            required
+            hint="Used for your clinic profile only, not as a login."
+          >
+            {(field) => (
+              <FormInput
+                {...field}
+                name="bday"
+                type="date"
+                autoComplete="bday"
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+              />
+            )}
+          </FormField>
+          <FormField id="phone" label="Mobile phone (optional)">
+            {(field) => (
+              <FormInput
+                {...field}
+                name="tel"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+63…"
+              />
+            )}
+          </FormField>
           <CareqButton type="submit" disabled={loading} className="w-full">
             {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Create profile
@@ -280,21 +316,24 @@ export function PatientVerifyFlow() {
 
       {step === "done" && (
         <div className="space-y-4">
+          <a href={returnTo} className={buttonVariants({ size: "lg", className: "w-full" })}>
+            Continue
+          </a>
           <div className="grid gap-2">
-            <Button asChild size="lg">
-              <a href="/patient/book">Book or manage a visit</a>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <a href="/patient/track">See my place in line</a>
-            </Button>
+            <a
+              href="/patient/book"
+              className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}
+            >
+              Book a visit
+            </a>
+            <a
+              href="/patient/track"
+              className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}
+            >
+              Track my line
+            </a>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={loading}
-            className="w-full"
-            onClick={logout}
-          >
+          <Button type="button" variant="ghost" disabled={loading} className="w-full" onClick={logout}>
             Sign out
           </Button>
         </div>

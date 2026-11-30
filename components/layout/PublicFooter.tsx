@@ -50,10 +50,16 @@ export function PublicFooter() {
               Track my line
             </Link>
             <Link
-              href="/checkin"
+              href="/patient/here"
               className="text-body-sm text-on-surface-variant hover:text-primary transition-colors"
             >
               I&apos;m here
+            </Link>
+            <Link
+              href="/patient/visits"
+              className="text-body-sm text-on-surface-variant hover:text-primary transition-colors"
+            >
+              My visits
             </Link>
           </div>
         </div>

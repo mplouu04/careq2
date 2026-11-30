@@ -7,8 +7,8 @@ export default function PatientTrackPage() {
       <PageHeader
         title="Your visit"
         subtitle="Follow your ticket here. Staff still call you on the waiting-room display."
-        backHref="/patient/book"
-        backLabel="Book"
+        backHref="/"
+        backLabel="Home"
       />
       <CareqCard className="p-5 md:p-6">
         <PatientTrackView />

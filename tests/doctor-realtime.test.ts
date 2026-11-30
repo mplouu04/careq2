@@ -46,7 +46,9 @@ describe("doctor list Realtime invalidation wiring", () => {
       "utf8"
     );
     expect(src).toMatch(/\/api\/appointments\/availability/);
-    expect(src).not.toMatch(/preferredDoctor|useAppointmentBookingCatalog/);
+    // Optional previous-doctor follow-up is allowed; doctor-first catalog is not.
+    expect(src).not.toMatch(/useAppointmentBookingCatalog/);
+    expect(src).not.toMatch(/BOOKING_DOCTORS|\/api\/doctors/);
   });
 
   it("staff queue board uses CF-03 queue APIs", () => {

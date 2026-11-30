@@ -80,7 +80,7 @@ Tailwind defaults (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Containers: `max-w
 
 ## Role layouts
 
-- Patient (`app/patient/layout.tsx`): skip link, wordmark only, one task per screen, 48px controls, no navigation to get lost in.
+- Patient (`app/patient/layout.tsx`): skip link, wordmark only, one task per screen, 48px controls. Canonical routes: `/patient/book`, `/patient/verify`, `/patient/here`, `/patient/track`, `/patient/visits`. Public hub at `/` lists the four tasks; staff login is not in patient nav.
 - Staff (`app/dashboard`): `StaffHeader` with role chip; desk roles see arrival beside the queue on `lg`; queue is a dense table with one primary action (Call next).
 - Admin (`app/admin`): same header; configuration separate from clinical work; legacy panel labelled as legacy until CF-08.
 - Display (`/queue`): `.theme-display`, landscape, newest call largest, ticket codes and destinations only (no names), no controls. CF-05 caps also-called tiles at five (six tickets total including the hero) with an “N more called” note when the board would overflow 1080p; CF-08 must replace that soft cap with a durable TV layout.

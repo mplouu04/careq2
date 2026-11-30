@@ -430,7 +430,9 @@ describe("queue.service callNextPatient", () => {
   });
 
   it("returns 409 when patient is already called", async () => {
+    // Two callable statuses are tried (ready_for_doctor, waiting), then status read.
     mockFrom
+      .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: { status: "in_progress" }, error: null }));
 
@@ -448,6 +450,7 @@ describe("queue.service callNextPatient", () => {
 
   it("returns 409 when queue entry is not waiting", async () => {
     mockFrom
+      .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: { status: "completed" }, error: null }));
 
@@ -474,6 +477,7 @@ describe("queue.service recallPatient", () => {
   it("returns 409 when recall target is already called", async () => {
     mockFrom
       .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
+      .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: { status: "called" }, error: null }));
 
     const { recallPatient } = await import("../lib/services/queue.service");
@@ -490,6 +494,7 @@ describe("queue.service recallPatient", () => {
 
   it("returns 409 when recall target is not waiting", async () => {
     mockFrom
+      .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: null, error: { message: "stale" } }))
       .mockReturnValueOnce(chain({ data: { status: "cancelled" }, error: null }));
 
@@ -540,7 +545,8 @@ describe("queue.service markNoShow", () => {
     const result = await markNoShow({ queueId: 1, userId: "user-1", ip: "127.0.0.1" });
 
     expect(result).toEqual({
-      error: "Only waiting, called, or in-progress patients can be marked no-show",
+      error:
+        "Only waiting, nurse, ready, called, or in-progress patients can be marked no-show",
       status: 409,
     });
   });
@@ -554,7 +560,8 @@ describe("queue.service markNoShow", () => {
     const result = await markNoShow({ queueId: 1, userId: "user-1", ip: "127.0.0.1" });
 
     expect(result).toEqual({
-      error: "Only waiting, called, or in-progress patients can be marked no-show",
+      error:
+        "Only waiting, nurse, ready, called, or in-progress patients can be marked no-show",
       status: 400,
     });
   });

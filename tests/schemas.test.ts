@@ -78,7 +78,7 @@ describe("BookAppointmentSchema", () => {
   });
 
   it("rejects guest booking without email", () => {
-    const { email: _email, ...guestWithoutEmail } = validGuest;
+    const guestWithoutEmail = { ...validGuest, email: undefined };
     const result = BookAppointmentSchema.safeParse({
       ...base,
       ...guestWithoutEmail,
@@ -87,7 +87,7 @@ describe("BookAppointmentSchema", () => {
   });
 
   it("rejects guest booking without emailProofToken", () => {
-    const { emailProofToken: _t, ...guestWithoutProof } = validGuest;
+    const guestWithoutProof = { ...validGuest, emailProofToken: undefined };
     const result = BookAppointmentSchema.safeParse({
       ...base,
       ...guestWithoutProof,
@@ -221,7 +221,7 @@ describe("RegisterPatientSchema", () => {
         email: "",
       }).success
     ).toBe(false);
-    const { email: _email, ...withoutEmail } = validRegister;
+    const withoutEmail = { ...validRegister, email: undefined };
     expect(RegisterPatientSchema.safeParse(withoutEmail).success).toBe(false);
   });
 });
@@ -251,7 +251,7 @@ describe("GuestPatientDetailsSchema / parseGuestPatientFieldErrors", () => {
   });
 
   it("rejects missing email on guest details", () => {
-    const { email: _email, emailProofToken: _t, ...withoutEmail } = validGuest;
+    const withoutEmail = { ...validGuest, email: undefined, emailProofToken: undefined };
     expect(GuestPatientDetailsSchema.safeParse(withoutEmail).success).toBe(false);
     expect(
       parseGuestPatientFieldErrors({ ...validGuest, email: "" }).email

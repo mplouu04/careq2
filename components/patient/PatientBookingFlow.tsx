@@ -1,28 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import {
   CareqButton,
-  FormLabel,
-  FormSelect,
+  FormChoice,
   FormError,
+  FormField,
   FormHelperText,
   LoadingState,
-  StatusBadge,
-  type QueueStatusVariant,
 } from "@/components/careq";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-
-const APPT_VARIANT: Record<string, QueueStatusVariant> = {
-  pending: "pending",
-  confirmed: "confirmed",
-  checked_in: "in_service",
-  completed: "completed",
-  cancelled: "cancelled",
-  no_show: "no_show",
-};
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Service = { id: string; code: string; name: string };
 type Slot = {
@@ -34,88 +25,142 @@ type Slot = {
   endsAt: string;
   remaining: number;
 };
-type AppointmentRow = {
-  id: string;
-  status: string;
-  startsAt: string | null;
-  serviceName: string | null;
-};
 
 const headers = {
   "Content-Type": "application/json",
   "x-careq-patient": "1",
 };
 
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDate(ymd: string) {
+  const d = new Date(`${ymd}T12:00:00`);
+  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+}
+
+/**
+ * Clinic-first booking: browse availability without a session; verify before reserve.
+ * Draft service/date/slot survive verification via URL params (validated server-side on return).
+ */
 export function PatientBookingFlow() {
+  const search = useSearchParams();
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
   const [dates, setDates] = useState<string[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [serviceId, setServiceId] = useState("");
-  const [date, setDate] = useState("");
-  const [slotId, setSlotId] = useState("");
-  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [serviceId, setServiceId] = useState(search.get("service") ?? "");
+  const [date, setDate] = useState(search.get("date") ?? "");
+  const [slotId, setSlotId] = useState(search.get("slot") ?? "");
+  const [followUp, setFollowUp] = useState(false);
+  const [previousDoctorId, setPreviousDoctorId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    serviceName: string;
+    startsAt: string;
+  } | null>(null);
+
+  const selectedService = useMemo(
+    () => services.find((s) => s.id === serviceId) ?? null,
+    [services, serviceId]
+  );
+  const selectedSlot = useMemo(
+    () => slots.find((s) => s.id === slotId) ?? null,
+    [slots, slotId]
+  );
 
   useEffect(() => {
     void (async () => {
-      const session = await fetch("/api/patient/session", { headers });
-      setAuthed(session.ok);
-      setReady(true);
-      if (!session.ok) return;
-
-      const [svcRes, listRes] = await Promise.all([
+      const [svcRes, session] = await Promise.all([
         fetch("/api/appointments/availability?services=1"),
-        fetch("/api/appointments", { headers }),
+        fetch("/api/patient/session", { headers }),
       ]);
+      setAuthed(session.ok);
       if (svcRes.ok) {
         const body = (await svcRes.json()) as { services: Service[] };
         setServices(body.services ?? []);
-        if (body.services?.[0]) setServiceId(body.services[0].id);
+        if (!serviceId && body.services?.[0]) setServiceId(body.services[0].id);
       }
-      if (listRes.ok) {
-        const body = (await listRes.json()) as { appointments: AppointmentRow[] };
-        setAppointments(body.appointments ?? []);
+      if (session.ok) {
+        const hist = await fetch("/api/visits/history", { headers });
+        if (hist.ok) {
+          const body = (await hist.json()) as { previousConsultingDoctorId?: string | null };
+          setPreviousDoctorId(body.previousConsultingDoctorId ?? null);
+        }
       }
+      setReady(true);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once from URL
   }, []);
 
   useEffect(() => {
-    if (!serviceId) return;
-    const code = services.find((s) => s.id === serviceId)?.code;
+    if (!serviceId || !selectedService) return;
     void (async () => {
       const res = await fetch(
-        `/api/appointments/availability?serviceCode=${encodeURIComponent(code ?? "")}`
+        `/api/appointments/availability?serviceCode=${encodeURIComponent(selectedService.code)}`
       );
       if (!res.ok) return;
       const body = (await res.json()) as { dates: Array<{ date: string }> };
       setDates((body.dates ?? []).map((d) => d.date));
     })();
-  }, [serviceId, services]);
+  }, [serviceId, selectedService]);
 
   useEffect(() => {
-    if (!date || !serviceId) return;
-    const code = services.find((s) => s.id === serviceId)?.code;
+    if (!date || !selectedService) return;
     void (async () => {
       const res = await fetch(
-        `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(code ?? "")}`
+        `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(selectedService.code)}`
       );
-      if (!res.ok) return;
+      if (!res.ok) {
+        setSlots([]);
+        return;
+      }
       const body = (await res.json()) as { slots: Slot[] };
       setSlots(body.slots ?? []);
-      setSlotId("");
+      if (slotId && !(body.slots ?? []).some((s) => s.id === slotId)) {
+        setSlotId("");
+      }
     })();
-  }, [date, serviceId, services]);
+  }, [date, selectedService, slotId]);
+
+  const verifyHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (serviceId) params.set("service", serviceId);
+    if (date) params.set("date", date);
+    if (slotId) params.set("slot", slotId);
+    const draft = params.toString() ? `/patient/book?${params}` : "/patient/book";
+    return `/patient/verify?next=${encodeURIComponent(draft)}`;
+  }, [serviceId, date, slotId]);
 
   async function book(e: React.FormEvent) {
     e.preventDefault();
+    if (!authed) return;
     setLoading(true);
     setError(null);
-    setInfo(null);
+    setConfirmation(null);
     try {
+      // Revalidate the chosen slot is still open before reserving.
+      if (selectedService && date) {
+        const avail = await fetch(
+          `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(selectedService.code)}`
+        );
+        if (!avail.ok) {
+          setError("Could not check availability. Try again.");
+          return;
+        }
+        const body = (await avail.json()) as { slots: Slot[] };
+        const stillOpen = (body.slots ?? []).find((s) => s.id === slotId && s.remaining > 0);
+        if (!stillOpen) {
+          setError("That time is no longer available. Pick another.");
+          setSlots(body.slots ?? []);
+          setSlotId("");
+          return;
+        }
+      }
+
       const res = await fetch("/api/appointments", {
         method: "POST",
         headers,
@@ -123,224 +168,204 @@ export function PatientBookingFlow() {
           action: "book",
           slotId,
           serviceId,
+          followUpFromDoctorStaffId: followUp && previousDoctorId ? previousDoctorId : null,
+          preferredDoctorStaffId: followUp && previousDoctorId ? previousDoctorId : null,
           idempotencyKey: crypto.randomUUID(),
         }),
       });
-      const body = (await res.json().catch(() => null)) as {
-        error?: string;
-        appointmentId?: string;
-      } | null;
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
         setError(body?.error ?? "Unable to book.");
         return;
       }
-      setInfo("Appointment booked.");
-      const listRes = await fetch("/api/appointments", { headers });
-      if (listRes.ok) {
-        const list = (await listRes.json()) as { appointments: AppointmentRow[] };
-        setAppointments(list.appointments ?? []);
-      }
-    } catch {
-      setError("Unable to connect.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function cancel(id: string) {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/appointments", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ action: "cancel", appointmentId: id }),
+      setConfirmation({
+        serviceName: selectedService?.name ?? "Visit",
+        startsAt: selectedSlot?.startsAt ?? "",
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "Unable to cancel.");
-        return;
-      }
-      setAppointments((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, status: "cancelled" } : a))
-      );
+      setSlotId("");
+    } catch {
+      setError("Unable to connect. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   }
 
   if (!ready) {
-    return <LoadingState label="Loading…" className="py-2" />;
+    return <LoadingState label="Loading open times…" className="py-2" />;
   }
 
-  if (!authed) {
+  if (confirmation) {
     return (
       <div className="space-y-4">
-        <p className="text-body-md text-on-surface">
-          Verify your email first so we know which profile to book for.
+        <Alert variant="success">
+          <CheckCircle2 aria-hidden />
+          <AlertDescription>
+            <span className="block font-medium text-foreground">Appointment booked</span>
+            <span className="block">
+              {confirmation.serviceName}
+              {confirmation.startsAt
+                ? ` · ${new Date(confirmation.startsAt).toLocaleString([], {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}`
+                : ""}
+            </span>
+          </AlertDescription>
+        </Alert>
+        <p className="text-body-md text-muted-foreground">
+          Your queue number is issued after reception confirms you have arrived in person. Online
+          booking does not put you in line.
         </p>
-        <Button asChild size="lg" className="w-full">
-          <a href="/patient/verify">Verify email</a>
-        </Button>
+        <div className="grid gap-2">
+          <a href="/patient/here" className={buttonVariants({ size: "lg", className: "w-full" })}>
+            I&apos;m here when I arrive
+          </a>
+          <a
+            href="/patient/visits"
+            className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}
+          >
+            View my visits
+          </a>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => setConfirmation(null)}>
+            Book another time
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {error && <FormError message={error} />}
-      {info && !error && (
-        <Alert variant="success">
-          <CheckCircle2 aria-hidden />
-          <AlertDescription>{info}</AlertDescription>
-        </Alert>
-      )}
 
-      <form onSubmit={book} className="space-y-4" method="post">
-        <div>
-          <FormLabel htmlFor="service">Service</FormLabel>
-          <FormSelect
-            id="service"
-            value={serviceId}
-            onChange={(e) => setServiceId(e.target.value)}
-            required
-          >
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </FormSelect>
-        </div>
-        <div>
-          <FormLabel htmlFor="date">Date</FormLabel>
-          <FormSelect
-            id="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-          >
-            <option value="">Choose a date</option>
-            {dates.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </FormSelect>
-          {dates.length === 0 && (
-            <FormHelperText>No open dates right now. Try again later.</FormHelperText>
+      <form onSubmit={book} className="space-y-5" method="post">
+        <FormField id="service" label="Service" required>
+          {(field) => (
+            <select
+              {...field}
+              className="flex h-12 min-h-12 w-full rounded-md border border-input bg-card px-4 text-body-md"
+              value={serviceId}
+              onChange={(e) => {
+                setServiceId(e.target.value);
+                setDate("");
+                setSlotId("");
+              }}
+            >
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           )}
-        </div>
-        <div>
-          <FormLabel htmlFor="slot">Time</FormLabel>
-          <FormSelect
-            id="slot"
-            value={slotId}
-            onChange={(e) => setSlotId(e.target.value)}
-            required
-            disabled={!date}
-          >
-            <option value="">Choose a time</option>
-            {slots.map((s) => (
-              <option key={s.id} value={s.id}>
-                {new Date(s.startsAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}{" "}
-                ({s.remaining} left)
-              </option>
-            ))}
-          </FormSelect>
-          <FormHelperText>
-            Doctor choice is optional and not required for ordinary booking.
-          </FormHelperText>
-        </div>
-        <CareqButton type="submit" disabled={loading || !slotId} className="w-full">
-          {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Book appointment
-        </CareqButton>
-      </form>
+        </FormField>
 
-      <section className="space-y-3">
-        <h2 className="text-title-md text-foreground">Your appointments</h2>
-        {appointments.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">No appointments yet.</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {appointments.map((a) => (
-              <li
-                key={a.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="flex flex-wrap items-center gap-2 text-body-md font-medium text-foreground">
-                    {a.serviceName ?? "Visit"}
-                    <StatusBadge
-                      status={APPT_VARIANT[a.status] ?? "pending"}
-                      label={a.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
-                    />
-                  </p>
-                  <p className="text-body-sm text-muted-foreground">
-                    {a.startsAt
-                      ? new Date(a.startsAt).toLocaleString([], {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })
-                      : "Time pending"}
-                  </p>
-                </div>
-                {a.status !== "cancelled" && a.status !== "completed" && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-[44px]"
-                      disabled={loading}
-                      onClick={async () => {
-                        setLoading(true);
-                        setError(null);
-                        try {
-                          const res = await fetch("/api/visits/arrival", {
-                            method: "POST",
-                            headers,
-                            body: JSON.stringify({
-                              action: "signal",
-                              appointmentId: a.id,
-                            }),
-                          });
-                          if (!res.ok) {
-                            const body = (await res.json().catch(() => null)) as {
-                              error?: string;
-                            } | null;
-                            setError(body?.error ?? "Unable to signal arrival.");
-                            return;
-                          }
-                          setInfo(
-                            "Arrival signal sent. Reception still confirms you in person before a ticket is issued."
-                          );
-                        } finally {
-                          setLoading(false);
-                        }
-                      }}
-                    >
-                      I&apos;m here
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-[44px]"
-                      disabled={loading}
-                      onClick={() => cancel(a.id)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+        <fieldset>
+          <legend className="mb-2 text-label-md text-foreground">Date</legend>
+          {dates.length === 0 ? (
+            <FormHelperText>No open dates right now. Try again later, or ask reception.</FormHelperText>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {dates.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    setDate(d);
+                    setSlotId("");
+                  }}
+                  className={cn(
+                    "min-h-11 rounded-md border px-3 text-body-sm transition-colors duration-micro",
+                    date === d
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:bg-muted"
+                  )}
+                  aria-pressed={date === d}
+                >
+                  {formatDate(d)}
+                </button>
+              ))}
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 text-label-md text-foreground">Time</legend>
+          {!date ? (
+            <FormHelperText>Choose a date to see times.</FormHelperText>
+          ) : slots.length === 0 ? (
+            <FormHelperText>No times left on this day. Pick another date.</FormHelperText>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {slots.map((s) => {
+                const open = s.remaining > 0;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={!open}
+                    onClick={() => setSlotId(s.id)}
+                    className={cn(
+                      "min-h-12 rounded-md border px-2 text-body-sm tabular-nums transition-colors duration-micro",
+                      !open && "cursor-not-allowed border-border bg-muted text-muted-foreground line-through",
+                      open &&
+                        slotId === s.id &&
+                        "border-primary bg-primary text-primary-foreground",
+                      open &&
+                        slotId !== s.id &&
+                        "border-border bg-card text-foreground hover:bg-muted"
+                    )}
+                    aria-pressed={slotId === s.id}
+                  >
+                    {formatTime(s.startsAt)}
+                    <span className="mt-0.5 block text-label-sm opacity-80">
+                      {open ? "Available" : "Full"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <FormHelperText className="mt-2">
+            You do not need to pick a doctor for ordinary booking.
+          </FormHelperText>
+        </fieldset>
+
+        {authed && previousDoctorId && (
+          <FormChoice
+            id="followUp"
+            type="checkbox"
+            checked={followUp}
+            onChange={(e) => setFollowUp(e.target.checked)}
+            label="Prefer the same doctor as last time (optional)"
+          />
         )}
-      </section>
+
+        {authed ? (
+          <CareqButton type="submit" disabled={loading || !slotId} className="w-full">
+            {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            Reserve this time
+          </CareqButton>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-body-md text-foreground">
+              Times above are not reserved yet. Verify your email to complete booking.
+            </p>
+            {slotId ? (
+              <a href={verifyHref} className={buttonVariants({ size: "lg", className: "w-full" })}>
+                Verify email to reserve
+              </a>
+            ) : (
+              <Button type="button" size="lg" className="w-full" disabled>
+                Verify email to reserve
+              </Button>
+            )}
+            <p className="text-body-sm text-muted-foreground">
+              No email? Reception can book for you at the front desk.
+            </p>
+          </div>
+        )}
+      </form>
     </div>
   );
 }

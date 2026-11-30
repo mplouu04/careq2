@@ -1,84 +1,69 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Smoke tests aligned with docs/SMOKE_CHECKLIST.md public flows.
- * These verify page loads and key UI elements without requiring a live Supabase DB.
+ * Smoke tests for CF-06 canonical patient routes and legacy redirects.
  */
 test.describe("Public pages smoke", () => {
-  test("home page loads", async ({ page }) => {
+  test("home page loads task hub", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/CAREQ|Care|Queue/i);
+    await expect(page.getByRole("link", { name: /book a visit/i })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: /patient tasks/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /staff login/i })).toHaveCount(0);
   });
 
-  test("visit fork page shows registration options", async ({ page }) => {
+  test("visit redirects to home", async ({ page }) => {
     await page.goto("/visit");
-    await expect(page.getByRole("link", { name: /first visit|registration/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
   });
 
-  test("registration page loads wizard", async ({ page }) => {
+  test("registration redirects to verify", async ({ page }) => {
     await page.goto("/registration");
-    await expect(page.getByRole("button", { name: /next/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/verify/);
   });
 
-  test("patient search page loads", async ({ page }) => {
+  test("patient-search redirects to verify", async ({ page }) => {
     await page.goto("/patient-search");
-    await expect(page.getByLabel(/date of birth/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/verify/);
   });
 
-  test("check-in page has appointment tab", async ({ page }) => {
+  test("check-in redirects to I'm here", async ({ page }) => {
     await page.goto("/checkin");
-    await expect(page.getByText(/appointment|walk-in/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/here/);
   });
 
-  test("my appointments page has lookup form", async ({ page }) => {
+  test("my appointments redirects to my visits", async ({ page }) => {
     await page.goto("/my-appointments");
-    await expect(page.getByRole("tablist", { name: /lookup method/i })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /phone number/i })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /date of birth/i })).toBeVisible();
-    await page.getByRole("tab", { name: /by reference/i }).click();
-    await expect(page.getByRole("textbox", { name: /reference number/i })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /phone number/i })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/patient\/visits/);
   });
 
-  test("queue status lookup page loads", async ({ page }) => {
+  test("status redirects to track", async ({ page }) => {
     await page.goto("/status");
-    await expect(page.getByRole("button", { name: /check status|status/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/track/);
   });
 
-  test("appointments booking page loads", async ({ page }) => {
+  test("appointments redirects to clinic-first book", async ({ page }) => {
     await page.goto("/appointments");
-    await expect(page.getByRole("heading", { name: /book an appointment/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/book/);
+  });
+
+  test("privacy and terms load", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { name: /privacy/i })).toBeVisible();
+    await page.goto("/terms");
+    await expect(page.getByRole("heading", { name: /terms/i })).toBeVisible();
   });
 
   test("queue display board loads", async ({ page }) => {
-    await page.route(/\/api\/queue\/public/, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: true,
-          display: {
-            display_name: "CAREQ",
-            location: "",
-            theme_color: "#2563EB",
-            show_wait_time: true,
-            show_priority: true,
-          },
-          rooms: [],
-          waiting: [],
-          avg_service_time: 10,
-        }),
-      });
-    });
     await page.goto("/queue");
     await expect(page.getByRole("heading", { name: /now serving/i })).toBeVisible({
-      timeout: 15000,
+      timeout: 15_000,
     });
   });
 
   test("login page loads staff sign-in form", async ({ page }) => {
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: /staff portal/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /staff sign-in/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /login/i })).toBeVisible();
   });
 

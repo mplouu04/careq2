@@ -8,7 +8,7 @@ type ClinicHelpStripProps = {
   compact?: boolean;
 };
 
-/** Front-desk help: phone, hours, how it works. */
+/** Front-desk help: phone, hours, how it works without a website. */
 export function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripProps) {
   const clinic = getClinicPublicInfo();
 
@@ -18,10 +18,10 @@ export function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripP
       aria-labelledby="help-heading"
     >
       <h2 id="help-heading" className="text-title-md text-foreground">
-        Need help?
+        Prefer the front desk?
       </h2>
       <p className="mt-1 text-body-md text-muted-foreground">
-        Call the front desk if you get stuck. Staff can help you book or check in.
+        Reception can book, check you in, and issue your ticket. No email or smartphone required.
       </p>
       <ul className="mt-2 space-y-1 text-body-md text-foreground">
         {clinic.phone ? (
@@ -41,10 +41,10 @@ export function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripP
         </li>
       </ul>
       {!compact && (
-        <ol className="mt-3 list-decimal list-inside space-y-1 text-body-sm text-muted-foreground">
-          <li>Book or check in with your phone and date of birth.</li>
-          <li>Keep your booking code (APT… or WALK-…).</li>
-          <li>Verify your email to follow your place in line.</li>
+        <ol className="mt-3 list-inside list-decimal space-y-1 text-body-sm text-muted-foreground">
+          <li>Book a time online, or ask reception to book for you.</li>
+          <li>When you arrive, tell reception you are here.</li>
+          <li>Your queue number is issued after staff confirm arrival.</li>
         </ol>
       )}
       <p className="pt-3 text-body-sm text-muted-foreground">

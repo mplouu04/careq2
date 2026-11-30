@@ -68,18 +68,17 @@ test.describe("Staff queue workflow (live)", () => {
 test.describe("Public booking and check-in UI (always)", () => {
   test("appointment booking wizard exposes doctor and type steps", async ({ page }) => {
     await page.goto("/appointments");
-    await expect(page.getByRole("heading", { name: /book an appointment/i })).toBeVisible();
-    await expect(page.getByText(/select|doctor|appointment/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/book/);
+    await expect(page.getByRole("heading", { name: /book a visit/i })).toBeVisible();
   });
 
-  test("check-in page supports appointment and walk-in tabs", async ({ page }) => {
+  test("check-in redirects to I'm here arrival signal", async ({ page }) => {
     await page.goto("/checkin");
-    await expect(page.getByText(/appointment|walk-in/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/patient\/here/);
   });
 
-  test("my-appointments lookup form validates empty submit", async ({ page }) => {
+  test("my-appointments redirects to my visits", async ({ page }) => {
     await page.goto("/my-appointments");
-    await page.getByRole("button", { name: /find|search|look up|continue/i }).first().click();
-    await expect(page.locator("body")).toContainText(/phone|date of birth|required|enter/i);
+    await expect(page).toHaveURL(/\/patient\/visits/);
   });
 });
