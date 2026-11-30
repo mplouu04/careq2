@@ -325,6 +325,54 @@ describe("CF-04D arrival visits queue (local integration)", () => {
       idempotencyKey: `follow-${patientId}`,
     });
     expect(follow.ok).toBe(true);
+    if (!follow.ok) return;
+
+    // Preference is not a clinical assignment: arrival leaves assigned doctor empty,
+    // and a different active doctor may take the consultation.
+    const { data: followAppt } = await client
+      .from("appointments")
+      .select("preferred_doctor_staff_id")
+      .eq("id", follow.appointmentId)
+      .single();
+    expect(followAppt?.preferred_doctor_staff_id).toBe(doctor().staff.id);
+    const otherDoctorId = "00000000-0000-4000-8000-0000000000b4";
+    await client.from("staff_profiles").upsert({
+      id: otherDoctorId,
+      role: "doctor",
+      first_name: "Other",
+      last_name: "Doctor",
+      email: "fictional.doctor2@careq.local",
+      is_active: true,
+    });
+    const followArrival = await confirmArrival({
+      staff: reception(),
+      patientId,
+      appointmentId: follow.appointmentId,
+      idempotencyKey: `follow-arr-${patientId}`,
+    });
+    expect(followArrival.ok).toBe(true);
+    if (!followArrival.ok) return;
+    const { data: followVisit } = await client
+      .from("visits")
+      .select("assigned_doctor_staff_id")
+      .eq("id", followArrival.visitId)
+      .single();
+    expect(followVisit?.assigned_doctor_staff_id).toBeNull();
+    ({ data: tOk, error: tErr } = await client.rpc("transition_queue_ticket", {
+      p_ticket_id: followArrival.ticketId,
+      p_expected_status: "waiting",
+      p_next_status: "called",
+      p_staff_id: nurse().staff.id,
+    }));
+    expect(tErr).toBeNull();
+    ({ data: tOk, error: tErr } = await client.rpc("transition_queue_ticket", {
+      p_ticket_id: followArrival.ticketId,
+      p_expected_status: "called",
+      p_next_status: "with_doctor",
+      p_staff_id: otherDoctorId,
+    }));
+    expect(tErr).toBeNull();
+    expect(tOk).toBe(true);
 
     const badFollow = await bookAppointment({
       patientId,

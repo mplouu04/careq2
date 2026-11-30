@@ -45,7 +45,7 @@ describe("CF-04A role permissions", () => {
   it("doctor assignment mismatch is denied", () => {
     const result = assertDoctorAssignment({
       session: session("doctor", "doc-a"),
-      preferredDoctorId: "doc-b",
+      assignedDoctorId: "doc-b",
     });
     expect(result.ok).toBe(false);
   });

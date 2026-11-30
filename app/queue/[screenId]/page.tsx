@@ -1,15 +1,6 @@
-import { Suspense } from "react";
-import { QueueBoard } from "@/components/queue/QueueBoard";
-import { QueueBoardSkeleton } from "@/components/careq";
+import { WaitingRoomDisplay } from "@/components/queue/WaitingRoomDisplay";
 
-export default function QueueDisplayScreenPage({
-  params,
-}: {
-  params: { screenId: string };
-}) {
-  return (
-    <Suspense fallback={<QueueBoardSkeleton />}>
-      <QueueBoard screenId={params.screenId} />
-    </Suspense>
-  );
+/** Screen pairing / access control deferred to CF-08 — local display stays open and sanitized. */
+export default function QueueScreenPage() {
+  return <WaitingRoomDisplay />;
 }

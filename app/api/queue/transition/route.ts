@@ -25,7 +25,6 @@ const TransitionSchema = z.object({
     "no_show",
   ]),
   roomId: z.string().uuid().optional().nullable(),
-  preferredDoctorId: z.string().uuid().optional().nullable(),
   allowedRoomIds: z.array(z.string().uuid()).optional().nullable(),
 });
 
@@ -56,7 +55,6 @@ export async function POST(request: Request) {
     expectedStatus: parsed.data.expectedStatus,
     nextStatus: parsed.data.nextStatus,
     roomId: parsed.data.roomId,
-    preferredDoctorId: parsed.data.preferredDoctorId,
     allowedRoomIds: parsed.data.allowedRoomIds,
   });
 

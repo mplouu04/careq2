@@ -12,8 +12,8 @@ export type TransitionQueueInput = {
   expectedStatus: QueueTicketStatus;
   nextStatus: QueueTicketStatus;
   roomId?: string | null;
-  /** When set, doctor transitions must match this preferred doctor. */
-  preferredDoctorId?: string | null;
+  /** Server-resolved clinical assignment; doctor transitions must match it when set. */
+  assignedDoctorId?: string | null;
   /** When set, roomId must be one of these allowed rooms. */
   allowedRoomIds?: readonly string[] | null;
 };
@@ -33,7 +33,7 @@ export async function transitionQueueTicketAuthorized(
   if (input.nextStatus === "with_doctor" && session.staff.role === "doctor") {
     const assignment = assertDoctorAssignment({
       session,
-      preferredDoctorId: input.preferredDoctorId,
+      assignedDoctorId: input.assignedDoctorId,
     });
     if (!assignment.ok) return assignment;
   }

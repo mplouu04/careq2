@@ -118,7 +118,7 @@ export async function progressTicket(
     expectedStatus: input.expectedStatus,
     nextStatus: input.nextStatus,
     roomId: input.roomId,
-    preferredDoctorId: row?.assignedDoctorId ?? row?.preferredDoctorId,
+    assignedDoctorId: row?.assignedDoctorId,
   });
 }
 

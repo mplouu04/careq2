@@ -33,7 +33,7 @@ BEGIN
   SELECT string_agg(column_name, ',' ORDER BY ordinal_position) INTO v_cols
   FROM information_schema.columns
   WHERE table_schema = 'public' AND table_name = 'public_queue_display';
-  IF v_cols IS DISTINCT FROM 'ticket_id,ticket_code,status,destination_room,sequence_no' THEN
+  IF v_cols IS DISTINCT FROM 'ticket_code,status,sequence_no,called_at,destination' THEN
     RAISE EXCEPTION 'public_display_columns_unexpected: %', v_cols;
   END IF;
 

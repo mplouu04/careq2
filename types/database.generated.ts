@@ -320,6 +320,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"rate_limits": {
+                  Row: {
+                    "action": string,"id": number,"ip_address": string,"request_count": number | null,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"id"?: number,"ip_address": string,"request_count"?: number | null,"window_start": string
+                  }
+                  Update: {
+                    "action"?: string,"id"?: number,"ip_address"?: string,"request_count"?: number | null,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"rooms": {
                   Row: {
                     "created_at": string,"display_name": string,"id": string,"is_active": boolean,"room_code": string,"updated_at": string
@@ -417,7 +431,7 @@ isOneToOne: false
           Views: {
             "public_queue_display": {
                   Row: {
-                    "destination_room": string | null,"sequence_no": number,"status": Database["public"]['Enums']["queue_ticket_status"],"ticket_code": string,"ticket_id": string
+                    "called_at": string | null,"destination": string | null,"sequence_no": number,"status": Database["public"]['Enums']["queue_ticket_status"],"ticket_code": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -450,6 +464,9 @@ isOneToOne: false
                            },
 "current_staff_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["staff_role"]
+                           },
+"increment_rate_limit":
+{ Args: { "p_action": string,"p_ip": string,"p_max": number,"p_window_seconds": number }; Returns: boolean
                            },
 "is_active_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean

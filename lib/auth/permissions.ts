@@ -71,18 +71,18 @@ export function canTransitionQueue(
 
 /**
  * Assignment check for doctor-scoped actions.
- * When preferredDoctorId is set, only that doctor matches.
+ * Only an explicit clinical assignment binds; a patient's preferred doctor never does.
  */
 export function assertDoctorAssignment(params: {
   session: StaffSession;
-  preferredDoctorId: string | null | undefined;
+  assignedDoctorId: string | null | undefined;
 }): { ok: true } | { ok: false; error: string; status: 403 } {
   if (params.session.staff.role !== "doctor") {
     return { ok: false, error: "Forbidden", status: 403 };
   }
   if (
-    params.preferredDoctorId &&
-    params.preferredDoctorId !== params.session.staff.id
+    params.assignedDoctorId &&
+    params.assignedDoctorId !== params.session.staff.id
   ) {
     return { ok: false, error: "Assignment mismatch", status: 403 };
   }

@@ -30,10 +30,12 @@ describe("CF-03 security baseline guardrail", () => {
 
 describe("CF-03 public display access guardrail", () => {
   it("grants anon/authenticated read to the display view, not private base tables", () => {
-    const src = readMigration("1001_cf03_functions_and_grants.sql");
-    expect(src).toMatch(/CREATE OR REPLACE VIEW public_queue_display/i);
-    expect(src).toMatch(/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated/i);
-    expect(src).toMatch(/GRANT SELECT ON public_queue_display TO anon, authenticated/i);
+    const base = readMigration("1001_cf03_functions_and_grants.sql");
+    const cf04e = readMigration("1009_cf04e_public_display.sql");
+    expect(base).toMatch(/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated/i);
+    expect(cf04e).toMatch(/DROP VIEW IF EXISTS public_queue_display/i);
+    expect(cf04e).toMatch(/GRANT SELECT ON public_queue_display TO anon, authenticated/i);
+    expect(cf04e).not.toMatch(/patient_id|phone|date_of_birth/i);
   });
 });
 

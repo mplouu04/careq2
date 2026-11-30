@@ -1,11 +1,6 @@
-import { Suspense } from "react";
-import { QueueBoard } from "@/components/queue/QueueBoard";
-import { QueueBoardSkeleton } from "@/components/careq";
+import { WaitingRoomDisplay } from "@/components/queue/WaitingRoomDisplay";
 
+/** Browser waiting-room TV — read-only sanitized public projection. */
 export default function QueueDisplayPage() {
-  return (
-    <Suspense fallback={<QueueBoardSkeleton />}>
-      <QueueBoard />
-    </Suspense>
-  );
+  return <WaitingRoomDisplay />;
 }

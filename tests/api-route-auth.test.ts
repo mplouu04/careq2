@@ -49,13 +49,43 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     kind: "staff",
     notes: "admin/receptionist email linkage",
   },
-  "queue/public/route.ts": { kind: "mixed", notes: "GET public display; POST staff auto-complete" },
-  "queue/route.ts": { kind: "mixed", notes: "GET ?ref= public; full list staff-only" },
+  "staff/patients/search/route.ts": {
+    kind: "staff",
+    notes: "readable patient search for desk workflows",
+  },
+  "appointments/availability/route.ts": {
+    kind: "public-rate-limited",
+    notes: "clinic-first public availability",
+  },
+  "patient/track/route.ts": {
+    kind: "public-rate-limited",
+    notes: "authenticated patient tracking via session + checkRateLimit",
+  },
+  "visits/arrival/route.ts": {
+    kind: "public-rate-limited",
+    notes: "patient signal or staff confirm; rate-limited",
+  },
+  "visits/history/route.ts": {
+    kind: "public",
+    notes: "patient session completed-visit history",
+  },
+  "queue/staff/route.ts": {
+    kind: "staff",
+    notes: "CF-03 staff queue board and transitions",
+  },
+  "queue/public/route.ts": {
+    kind: "public-rate-limited",
+    notes: "GET sanitized public_queue_display; POST legacy-unavailable",
+  },
+  "queue/route.ts": { kind: "mixed", notes: "GET ?ref= public ticket code; full list staff-only" },
   "appointments/route.ts": {
     kind: "public",
-    notes: "CF-04A disabled legacy appointments (410); CF-04C rewrite",
+    notes: "CF-04C patient/staff booking; CSRF + session gates",
   },
-  "appointments/[ref]/route.ts": { kind: "public-rate-limited" },
+  "appointments/[ref]/route.ts": {
+    kind: "public",
+    notes: "CF-04C legacy cancel-by-ref unavailable (410)",
+  },
   "doctors/route.ts": { kind: "public-rate-limited" },
   "doctors/availability/route.ts": { kind: "public-rate-limited" },
   "appointment-types/route.ts": { kind: "mixed", notes: "active types public; ?all=1 staff" },
@@ -218,31 +248,18 @@ describe("API route auth inventory", () => {
 });
 
 describe("public queue endpoint safety", () => {
-  it("GET /api/queue/public does not return patient names or phone numbers", () => {
+  it("GET /api/queue/public uses sanitized public_queue_display projection", () => {
     const src = readRoute("queue/public/route.ts");
-    // Doctor staff names are used for display; patient PII must stay out of selects/responses
-    expect(src).toMatch(/Doctor name only/);
-    expect(src).not.toMatch(/patients\(|phone|date_of_birth/);
-    expect(src).toMatch(/staff:doctor_id\(first_name, last_name\)/);
+    expect(src).toMatch(/getPublicDisplayPayload|public_queue_display/);
+    expect(src).toMatch(/assertPublicPayloadSafe|PUBLIC_DISPLAY_FIELDS/);
+    expect(src).not.toMatch(/from\("queue"\)|from\("checkins"\)|patients\(/);
+    expect(src).not.toMatch(/phone|date_of_birth/);
     expect(src).toMatch(/withRateLimit/);
   });
 
-  it("GET /api/queue/public scopes by clinic_date and limits waiting rows", () => {
+  it("POST /api/queue/public is legacy-unavailable", () => {
     const src = readRoute("queue/public/route.ts");
-    expect(src).toMatch(/\.eq\("clinic_date", today\)/);
-    expect(src).toMatch(/WAITING_BOARD_LIMIT/);
-    expect(src).toMatch(/\.limit\(WAITING_BOARD_LIMIT\)/);
-    expect(src).toMatch(/\.in\("status", \["in_progress", "called"\]\)/);
-    expect(src).toMatch(
-      /\.in\("status", \["waiting", "with_nurse", "ready_for_doctor"\]\)/
-    );
-  });
-
-  it("POST /api/queue/public requires staff session", () => {
-    const src = readRoute("queue/public/route.ts");
-    expect(src).toMatch(/requireStaff/);
-    const postBlock = src.slice(src.indexOf("export async function POST"));
-    expect(postBlock).toMatch(/requireStaff/);
+    expect(src).toMatch(/unavailableLegacyResponse|withLegacyUnavailable/);
   });
 });
 
