@@ -6,7 +6,7 @@ export function PublicFooter() {
   const clinic = getClinicPublicInfo();
 
   return (
-    <footer className="w-full py-6 px-margin-mobile md:px-margin-desktop border-t border-outline-variant bg-surface-container-lowest">
+    <footer className="w-full py-6 px-margin-mobile md:px-margin-desktop border-t border-border bg-card">
       <div className="max-w-careq mx-auto flex flex-col gap-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="space-y-1">
@@ -44,7 +44,7 @@ export function PublicFooter() {
               Terms of Use
             </Link>
             <Link
-              href="/status"
+              href="/patient/track"
               className="text-body-sm text-on-surface-variant hover:text-primary transition-colors"
             >
               Track my line

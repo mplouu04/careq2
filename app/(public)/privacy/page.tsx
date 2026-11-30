@@ -76,7 +76,7 @@ export default function PrivacyPage() {
         <li>Register you as a patient and match returning patients</li>
         <li>Book, confirm, cancel, and check in appointments</li>
         <li>Manage the live queue and notify you when it is your turn (including optional Web Push)</li>
-        <li>Send transactional email (verification codes and appointment reminders)—not marketing mail</li>
+        <li>Send transactional email (verification codes and appointment reminders), not marketing mail</li>
         <li>Security: rate limiting, audit logs, abuse prevention</li>
       </ul>
       <p>
@@ -93,22 +93,22 @@ export default function PrivacyPage() {
       </p>
       <ul>
         <li>
-          <strong className="text-on-surface">Supabase</strong> — database, authentication (staff), and
+          <strong className="text-on-surface">Supabase</strong>: database, authentication (staff), and
           realtime updates
         </li>
         <li>
-          <strong className="text-on-surface">Vercel</strong> — application hosting and scheduled jobs
+          <strong className="text-on-surface">Vercel</strong>: application hosting and scheduled jobs
         </li>
         <li>
-          <strong className="text-on-surface">Resend</strong> — transactional email (codes and reminders),
+          <strong className="text-on-surface">Resend</strong>: transactional email (codes and reminders),
           when email is configured
         </li>
         <li>
-          <strong className="text-on-surface">Sentry</strong> — optional error monitoring (if enabled);
+          <strong className="text-on-surface">Sentry</strong>: optional error monitoring (if enabled);
           we attempt to redact known personal fields from logs
         </li>
         <li>
-          <strong className="text-on-surface">Web Push providers</strong> — only if you enable turn
+          <strong className="text-on-surface">Web Push providers</strong>: only if you enable turn
           notifications in the browser
         </li>
       </ul>
@@ -141,12 +141,12 @@ export default function PrivacyPage() {
         <li>Patient verify sessions: short-lived (typically about 15 minutes), single-use</li>
         <li>
           Operational logs (rate limits, audit entries): retained for a configurable period (default
-          multi-year operational retention for security/accountability—not a substitute for a clinic
+          multi-year operational retention for security/accountability, not a substitute for a clinic
           medical-records retention schedule)
         </li>
         <li>
           Patient, appointment, and check-in records: kept while needed for clinic operations and
-          applicable Philippine medical/legal retention rules—ask the clinic for its records policy
+          applicable Philippine medical/legal retention rules. Ask the clinic for its records policy
         </li>
       </ul>
 

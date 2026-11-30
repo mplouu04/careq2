@@ -179,7 +179,7 @@ export function TimeSlotPicker({
     <div>
       {dateLabel && (
         <h3 className="text-headline-sm text-on-surface mb-4">
-          Available times — {dateLabel}
+          Available times: {dateLabel}
         </h3>
       )}
 
@@ -187,7 +187,7 @@ export function TimeSlotPicker({
         <LoadingAccordion />
       ) : slots.length === 0 ? (
         <p className="text-body-md text-on-surface-variant py-4" role="status">
-          No times this day — try another date.
+          No times this day. Try another date.
         </p>
       ) : (
         <>

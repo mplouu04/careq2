@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
-import {
-  CareqButton,
-  FormLabel,
-  FormInput,
-  FormSelect,
-  FormError,
-  FormHelperText,
-} from "@/components/careq";
+import { CheckCircle2, Loader2, Search } from "lucide-react";
+import { FormLabel, FormSelect, FormError } from "@/components/careq";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const staffSelect = "h-10 min-h-10 px-3 text-body-sm";
 
 type PatientHit = {
   id: string;
@@ -86,36 +84,45 @@ export function ReceptionArrival() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
+    <div className="space-y-5">
+      <form
+        role="search"
+        className="space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
         <FormLabel htmlFor="patientSearch">Find patient</FormLabel>
         <div className="flex gap-2">
-          <FormInput
+          <Input
             id="patientSearch"
+            type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Name or phone"
             className="flex-1"
           />
-          <CareqButton type="button" onClick={() => void search()} className="min-h-[44px]">
+          <Button type="submit" variant="outline">
+            <Search aria-hidden />
             Search
-          </CareqButton>
+          </Button>
         </div>
         {hits.length > 0 && (
-          <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant">
+          <ul className="divide-y divide-border rounded-md border border-border">
             {hits.map((h) => (
               <li key={h.id}>
                 <button
                   type="button"
-                  className="w-full px-4 py-3 text-left hover:bg-surface-container-low min-h-[44px]"
+                  className="w-full px-3 py-2 text-left hover:bg-muted min-h-11 transition-colors duration-micro"
                   onClick={() => {
                     setPatientId(h.id);
                     setPatientLabel(`${h.name} · ${h.dateOfBirth}`);
                     setHits([]);
                   }}
                 >
-                  <span className="font-medium text-on-surface">{h.name}</span>
-                  <span className="block text-body-sm text-on-surface-variant">
+                  <span className="font-medium text-foreground">{h.name}</span>
+                  <span className="block text-body-sm text-muted-foreground">
                     {h.dateOfBirth}
                     {h.phone ? ` · ${h.phone}` : ""}
                   </span>
@@ -125,17 +132,25 @@ export function ReceptionArrival() {
           </ul>
         )}
         {patientLabel && (
-          <FormHelperText>Selected: {patientLabel}</FormHelperText>
+          <p className="rounded-md bg-accent px-3 py-2 text-body-sm text-accent-foreground">
+            Selected: <span className="font-semibold">{patientLabel}</span>
+          </p>
         )}
-      </div>
+      </form>
 
       <form onSubmit={confirm} className="space-y-4" method="post">
         {error && <FormError message={error} />}
-        {ticket && <FormHelperText>Ticket {ticket} issued.</FormHelperText>}
+        {ticket && (
+          <Alert variant="success">
+            <CheckCircle2 aria-hidden />
+            <AlertDescription>Ticket {ticket} issued.</AlertDescription>
+          </Alert>
+        )}
         <div>
           <FormLabel htmlFor="arrivalMode">Arrival type</FormLabel>
           <FormSelect
             id="arrivalMode"
+            className={staffSelect}
             value={mode}
             onChange={(e) => setMode(e.target.value as "appointment" | "walkin")}
           >
@@ -146,7 +161,7 @@ export function ReceptionArrival() {
         {mode === "appointment" ? (
           <div>
             <FormLabel htmlFor="appointmentId">Appointment ID</FormLabel>
-            <FormInput
+            <Input
               id="appointmentId"
               value={appointmentId}
               onChange={(e) => setAppointmentId(e.target.value)}
@@ -158,6 +173,7 @@ export function ReceptionArrival() {
             <FormLabel htmlFor="service">Service</FormLabel>
             <FormSelect
               id="service"
+              className={staffSelect}
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
               required
@@ -170,14 +186,10 @@ export function ReceptionArrival() {
             </FormSelect>
           </div>
         )}
-        <CareqButton
-          type="submit"
-          disabled={loading || !patientId}
-          className="w-full min-h-[44px]"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        <Button type="submit" disabled={loading || !patientId} className="w-full">
+          {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
           Confirm arrival and issue ticket
-        </CareqButton>
+        </Button>
       </form>
     </div>
   );

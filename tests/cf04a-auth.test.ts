@@ -79,7 +79,6 @@ describe("CF-04A credential hygiene", () => {
     for (const rel of [
       "components/staff/LoginForm.tsx",
       "components/layout/StaffHeader.tsx",
-      "components/admin/AdminHeader.tsx",
       "lib/supabase/client.ts",
       "lib/supabase/browser.ts",
     ]) {

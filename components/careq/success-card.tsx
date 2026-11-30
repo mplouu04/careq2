@@ -32,7 +32,7 @@ export function SuccessCard({
   return (
     <CareqCard className={cn("overflow-hidden p-6 text-center", className)}>
       <CheckCircle2 className="h-10 w-10 text-primary mx-auto mb-3" aria-hidden />
-      <p className="text-headline-sm font-mono-careq text-on-surface mb-2">{reference}</p>
+      <p className="text-headline-sm font-mono text-on-surface mb-2">{reference}</p>
       <p className="text-body-sm text-on-surface-variant mb-6">{message}</p>
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <CareqButton asChild className="min-h-[44px]">

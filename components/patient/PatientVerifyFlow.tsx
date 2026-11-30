@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { CareqButton, FormLabel, FormInput, FormError, FormHelperText } from "@/components/careq";
+import { CareqButton, FormField, FormLabel, FormInput, FormError } from "@/components/careq";
 import { Button } from "@/components/ui/button";
 
 type Step = "email" | "code" | "register" | "done";
@@ -66,6 +66,7 @@ export function PatientVerifyFlow() {
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
         setError(body?.error ?? "Invalid or expired code.");
+        document.getElementById("patientCode")?.focus();
         return;
       }
 
@@ -135,35 +136,38 @@ export function PatientVerifyFlow() {
 
   return (
     <div className="space-y-4">
-      {error && <FormError message={error} />}
-      {info && !error && <FormHelperText>{info}</FormHelperText>}
+      {error && step !== "code" && <FormError message={error} />}
+      {info && !error && (
+        <p role="status" className="rounded-md bg-accent px-4 py-3 text-body-sm text-accent-foreground">
+          {info}
+        </p>
+      )}
 
       {step === "email" && (
         <form onSubmit={requestCode} className="space-y-4" method="post">
-          <div>
-            <FormLabel htmlFor="patientEmail" required>
-              Email
-            </FormLabel>
-            <FormInput
-              id="patientEmail"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              spellCheck={false}
-              inputMode="email"
-              enterKeyHint="send"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-            <FormHelperText>
-              We email a one-time code. This proves you control the address — it does not claim an
-              existing clinic record by itself.
-            </FormHelperText>
-          </div>
-          <CareqButton type="submit" disabled={loading} className="w-full min-h-[44px]">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          <FormField
+            id="patientEmail"
+            label="Email"
+            required
+            hint="We email a one-time code. This proves you control the address. It does not claim an existing clinic record by itself."
+          >
+            {(field) => (
+              <FormInput
+                {...field}
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                inputMode="email"
+                enterKeyHint="send"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+              />
+            )}
+          </FormField>
+          <CareqButton type="submit" disabled={loading} className="w-full">
+            {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Send code
           </CareqButton>
         </form>
@@ -171,36 +175,36 @@ export function PatientVerifyFlow() {
 
       {step === "code" && (
         <form onSubmit={confirmCode} className="space-y-4" method="post">
-          <div>
-            <FormLabel htmlFor="patientCode" required>
-              Verification code
-            </FormLabel>
-            <FormHelperText id="otp-format-hint">
-              Enter the 6-digit code from your email. You can paste the whole code into this field.
-            </FormHelperText>
-            <FormInput
-              id="patientCode"
-              name="otp"
-              type="text"
-              inputMode="numeric"
-              pattern="\d{6}"
-              autoComplete="one-time-code"
-              required
-              maxLength={6}
-              enterKeyHint="done"
-              aria-describedby="otp-format-hint"
-              className="font-mono text-lg tracking-[0.35em] min-h-12"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            />
-          </div>
-          <CareqButton type="submit" disabled={loading || code.length !== 6} className="w-full min-h-[44px]">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          <FormField
+            id="patientCode"
+            label="Verification code"
+            required
+            hint="Enter the 6-digit code from your email. You can paste the whole code."
+            error={error}
+          >
+            {(field) => (
+              <FormInput
+                {...field}
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                pattern="\d{6}"
+                autoComplete="one-time-code"
+                maxLength={6}
+                enterKeyHint="done"
+                className="font-mono text-headline-sm tracking-[0.35em]"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            )}
+          </FormField>
+          <CareqButton type="submit" disabled={loading || code.length !== 6} className="w-full">
+            {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Verify code
           </CareqButton>
           <button
             type="button"
-            className="w-full min-h-[44px] text-body-sm text-on-surface-variant underline-offset-2 hover:underline"
+            className="w-full min-h-11 text-body-sm text-primary underline underline-offset-4"
             onClick={() => {
               setStep("email");
               setCode("");
@@ -267,8 +271,8 @@ export function PatientVerifyFlow() {
               placeholder="+63…"
             />
           </div>
-          <CareqButton type="submit" disabled={loading} className="w-full min-h-[44px]">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          <CareqButton type="submit" disabled={loading} className="w-full">
+            {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Create profile
           </CareqButton>
         </form>
@@ -276,14 +280,19 @@ export function PatientVerifyFlow() {
 
       {step === "done" && (
         <div className="space-y-4">
-          <p className="text-body-md text-on-surface">
-            You can close this page or sign out when you are finished.
-          </p>
+          <div className="grid gap-2">
+            <Button asChild size="lg">
+              <a href="/patient/book">Book or manage a visit</a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <a href="/patient/track">See my place in line</a>
+            </Button>
+          </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             disabled={loading}
-            className="w-full min-h-[44px]"
+            className="w-full"
             onClick={logout}
           >
             Sign out

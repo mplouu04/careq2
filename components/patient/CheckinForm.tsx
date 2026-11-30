@@ -345,7 +345,7 @@ export function CheckinForm() {
                 value={ref}
                 onChange={(e) => setRef(e.target.value.toUpperCase())}
                 placeholder="APT..."
-                className="uppercase font-mono-careq"
+                className="uppercase font-mono"
                 aria-describedby="ref-lookup-status"
               />
               <div id="ref-lookup-status" aria-live="polite" className="min-h-[1.25rem]">
@@ -451,7 +451,7 @@ export function CheckinForm() {
                 value={preferredDoctorId}
                 onChange={(e) => setPreferredDoctorId(e.target.value)}
               >
-                <option value="">First available — desk will assign</option>
+                <option value="">First available (desk will assign)</option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
                     Dr. {d.first_name} {d.last_name}

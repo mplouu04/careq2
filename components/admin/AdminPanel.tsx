@@ -711,7 +711,7 @@ export function AdminPanel() {
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]">
         {/* Sidebar */}
-        <aside className="h-fit rounded-xl border border-[#E5E7EB] bg-white p-2 lg:sticky lg:top-[68px]">
+        <aside className="h-fit rounded-xl border border-border bg-white p-2 lg:sticky lg:top-[68px]">
           <nav className="flex flex-row flex-wrap gap-1 lg:flex-col" aria-label="Admin sections">
             {ADMIN_TABS.map((tab) => (
               <button
@@ -721,10 +721,10 @@ export function AdminPanel() {
                 className={cn(
                   "rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
                   activeTab === tab.value
-                    ? "bg-[#EFF6FF] text-[#2563EB]"
+                    ? "bg-accent text-primary"
                     : "danger" in tab && tab.danger
-                      ? "text-[#DC2626] hover:bg-[#FFF5F5]"
-                      : "text-[#374151] hover:bg-[#F9FAFB]"
+                      ? "text-destructive hover:bg-destructive-subtle"
+                      : "text-foreground hover:bg-muted"
                 )}
               >
                 {tab.label}
@@ -808,23 +808,23 @@ export function AdminPanel() {
               <AdminCard>
                 <AdminCardTitle>Add New Staff</AdminCardTitle>
                 <form onSubmit={createStaff} className="grid max-w-2xl gap-4 sm:grid-cols-2">
-                  <div>
+                  <label className="block">
                     <AdminLabel>First Name</AdminLabel>
                     <AdminInput name="firstName" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Last Name</AdminLabel>
                     <AdminInput name="lastName" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Email</AdminLabel>
                     <AdminInput name="email" type="email" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Password (min 8 chars)</AdminLabel>
                     <AdminInput name="password" type="password" minLength={8} required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Role</AdminLabel>
                     <AdminSelect name="role" required>
                       <option value="doctor">Doctor</option>
@@ -832,7 +832,7 @@ export function AdminPanel() {
                       <option value="receptionist">Receptionist</option>
                       <option value="admin">Admin</option>
                     </AdminSelect>
-                  </div>
+                  </label>
                   <div className="flex items-end">
                     <AdminButton type="submit" className="w-full">
                       Create Staff Account
@@ -860,7 +860,7 @@ export function AdminPanel() {
                       <AdminTr key={t.id}>
                         <AdminTd className="font-medium">{t.name}</AdminTd>
                         <AdminTd>{t.duration} min</AdminTd>
-                        <AdminTd className="text-[#6B7280]">
+                        <AdminTd className="text-muted-foreground">
                           {t.description ?? "—"}
                         </AdminTd>
                         <AdminTd>
@@ -908,18 +908,18 @@ export function AdminPanel() {
               <AdminCard>
                 <AdminCardTitle>Add Appointment Type</AdminCardTitle>
                 <form onSubmit={addApptType} className="flex flex-wrap items-end gap-4">
-                  <div>
+                  <label className="block">
                     <AdminLabel>Name</AdminLabel>
                     <AdminInput name="name" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Duration (min)</AdminLabel>
                     <AdminInput name="duration" type="number" min={1} required className="w-28" />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Description (optional)</AdminLabel>
                     <AdminInput name="description" />
-                  </div>
+                  </label>
                   <AdminButton type="submit">Add Type</AdminButton>
                 </form>
               </AdminCard>
@@ -930,11 +930,11 @@ export function AdminPanel() {
             <>
               <AdminCard>
                 <AdminCardTitle>Queue no-show grace</AdminCardTitle>
-                <p className="mb-3 text-[13px] text-[#6B7280]">
+                <p className="mb-3 text-[13px] text-muted-foreground">
                   Minutes after Call before a patient is auto-marked no-show if Present is not tapped.
                 </p>
                 <form onSubmit={saveGraceMinutes} className="flex flex-wrap items-end gap-4">
-                  <div>
+                  <label className="block">
                     <AdminLabel>Grace minutes</AdminLabel>
                     <AdminInput
                       type="number"
@@ -944,7 +944,7 @@ export function AdminPanel() {
                       onChange={(e) => setGraceMinutes(Number(e.target.value) || 5)}
                       className="w-28"
                     />
-                  </div>
+                  </label>
                   <AdminButton type="submit">Save</AdminButton>
                 </form>
               </AdminCard>
@@ -952,23 +952,23 @@ export function AdminPanel() {
                 {settings.map((s) => (
                   <AdminCard key={s.id}>
                     <div className="mb-3 flex items-center justify-between">
-                      <p className="font-semibold text-[#111827]">{s.display_name}</p>
+                      <p className="font-semibold text-foreground">{s.display_name}</p>
                       <AdminStatusBadge active={s.is_active} />
                     </div>
-                    <p className="text-[13px] text-[#6B7280]">{s.location}</p>
+                    <p className="text-[13px] text-muted-foreground">{s.location}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <span
                         className="inline-block h-4 w-4 rounded"
                         style={{ background: s.theme_color }}
                       />
-                      <span className="text-xs text-[#9CA3AF]">{s.theme_color}</span>
+                      <span className="text-xs text-muted-foreground">{s.theme_color}</span>
                     </div>
                     <div className="mt-3">
                       <AdminLabel>Rooms on this screen</AdminLabel>
-                      <p className="mb-2 text-xs text-[#9CA3AF]">
+                      <p className="mb-2 text-xs text-muted-foreground">
                         Leave all unchecked to show every active room.
                       </p>
-                      <div className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded border border-[#E5E7EB] p-2">
+                      <div className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded border border-border p-2">
                         {roomsList
                           .filter((r) => r.is_active)
                           .map((r) => {
@@ -978,7 +978,7 @@ export function AdminPanel() {
                             return (
                               <label
                                 key={r.id}
-                                className="flex cursor-pointer items-center gap-2 text-[13px] text-[#111827]"
+                                className="flex cursor-pointer items-center gap-2 text-[13px] text-foreground"
                               >
                                 <input
                                   type="checkbox"
@@ -998,7 +998,7 @@ export function AdminPanel() {
                             );
                           })}
                         {roomsList.filter((r) => r.is_active).length === 0 && (
-                          <span className="text-xs text-[#9CA3AF]">No active rooms</span>
+                          <span className="text-xs text-muted-foreground">No active rooms</span>
                         )}
                       </div>
                       <AdminButton
@@ -1051,15 +1051,15 @@ export function AdminPanel() {
               <AdminCard>
                 <AdminCardTitle>Add Display Screen</AdminCardTitle>
                 <form onSubmit={addDisplay} className="flex flex-wrap items-end gap-4">
-                  <div>
+                  <label className="block">
                     <AdminLabel>Display Name</AdminLabel>
                     <AdminInput name="displayName" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Location</AdminLabel>
                     <AdminInput name="location" required />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Theme Color</AdminLabel>
                     <AdminInput
                       name="themeColor"
@@ -1067,10 +1067,10 @@ export function AdminPanel() {
                       defaultValue={CAREQ_DEFAULT_THEME_COLOR}
                       className="h-[34px] w-16 p-1"
                     />
-                  </div>
+                  </label>
                   <div className="w-full">
                     <AdminLabel>Rooms (optional)</AdminLabel>
-                    <div className="mt-1 flex max-h-28 flex-wrap gap-3 overflow-y-auto rounded border border-[#E5E7EB] p-2">
+                    <div className="mt-1 flex max-h-28 flex-wrap gap-3 overflow-y-auto rounded border border-border p-2">
                       {roomsList
                         .filter((r) => r.is_active)
                         .map((r) => (
@@ -1197,7 +1197,7 @@ export function AdminPanel() {
                   })}
                   {appointments.length === 0 && (
                     <AdminTr>
-                      <AdminTd colSpan={6} className="py-8 text-center text-[#6B7280]">
+                      <AdminTd colSpan={6} className="py-8 text-center text-muted-foreground">
                         No appointments in this view
                       </AdminTd>
                     </AdminTr>
@@ -1222,7 +1222,7 @@ export function AdminPanel() {
                     {roomsList.map((r) => (
                       <AdminTr key={r.id}>
                         <AdminTd className="font-medium">{r.name}</AdminTd>
-                        <AdminTd className="text-[#6B7280]">
+                        <AdminTd className="text-muted-foreground">
                           {r.description ?? "—"}
                         </AdminTd>
                         <AdminTd>
@@ -1251,7 +1251,7 @@ export function AdminPanel() {
                     ))}
                     {roomsList.length === 0 && (
                       <AdminTr>
-                        <AdminTd colSpan={4} className="py-8 text-center text-[#6B7280]">
+                        <AdminTd colSpan={4} className="py-8 text-center text-muted-foreground">
                           No rooms configured
                         </AdminTd>
                       </AdminTr>
@@ -1262,18 +1262,18 @@ export function AdminPanel() {
               <AdminCard>
                 <AdminCardTitle>Add Room</AdminCardTitle>
                 <form onSubmit={addRoom} className="flex flex-wrap items-end gap-4">
-                  <div>
+                  <label className="block">
                     <AdminLabel>Name</AdminLabel>
                     <AdminInput
                       name="name"
                       required
                       placeholder="e.g. 1 or Room 1"
                     />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <AdminLabel>Description</AdminLabel>
                     <AdminInput name="description" />
-                  </div>
+                  </label>
                   <AdminButton type="submit">Add Room</AdminButton>
                 </form>
               </AdminCard>
@@ -1283,7 +1283,7 @@ export function AdminPanel() {
           {activeTab === "hours" && (
             <AdminCard>
               <AdminCardTitle>Doctor Clinic Hours</AdminCardTitle>
-              <div className="mb-4 max-w-sm">
+              <label className="mb-4 block max-w-sm">
                 <AdminLabel>Doctor</AdminLabel>
                 <AdminSelect
                   value={scheduleDoctorId}
@@ -1296,13 +1296,13 @@ export function AdminPanel() {
                     </option>
                   ))}
                 </AdminSelect>
-              </div>
+              </label>
               {schedules.length > 0 && (
                 <div className="space-y-2">
                   {schedules.map((s, idx) => (
                     <div
                       key={s.day_of_week}
-                      className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E5E7EB] p-3"
+                      className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
                     >
                       <label className="flex min-w-[120px] items-center gap-2">
                         <AdminCheckbox
@@ -1313,10 +1313,11 @@ export function AdminPanel() {
                             setSchedules(next);
                           }}
                         />
-                        <span className="text-sm font-medium text-[#374151]">{s.day_name}</span>
+                        <span className="text-sm font-medium text-foreground">{s.day_name}</span>
                       </label>
                       <AdminInput
                         type="time"
+                        aria-label={`${s.day_name} start`}
                         className="w-32"
                         value={s.start_time}
                         disabled={!s.is_active}
@@ -1326,9 +1327,10 @@ export function AdminPanel() {
                           setSchedules(next);
                         }}
                       />
-                      <span className="text-[#6B7280]">to</span>
+                      <span className="text-muted-foreground">to</span>
                       <AdminInput
                         type="time"
+                        aria-label={`${s.day_name} end`}
                         className="w-32"
                         value={s.end_time}
                         disabled={!s.is_active}
@@ -1350,8 +1352,8 @@ export function AdminPanel() {
 
           {activeTab === "data" && (
             <AdminDangerCard>
-              <AdminCardTitle className="text-[#DC2626]">Data Cleanup</AdminCardTitle>
-              <p className="mb-4 text-[13px] text-[#6B7280]">
+              <AdminCardTitle className="text-destructive">Data Cleanup</AdminCardTitle>
+              <p className="mb-4 text-[13px] text-muted-foreground">
                 Purge old completed and cancelled queue records from previous days. This
                 also removes orphaned check-in records with no linked queue entry.
               </p>
@@ -1378,20 +1380,20 @@ export function AdminPanel() {
         }
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
+          <label className="block">
             <AdminLabel>First Name</AdminLabel>
             <AdminInput value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} />
-          </div>
-          <div>
+          </label>
+          <label className="block">
             <AdminLabel>Last Name</AdminLabel>
             <AdminInput value={editLastName} onChange={(e) => setEditLastName(e.target.value)} />
-          </div>
+          </label>
         </div>
-        <div>
+        <label className="block">
           <AdminLabel>Email</AdminLabel>
           <AdminInput type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
-        </div>
-        <div>
+        </label>
+        <label className="block">
           <AdminLabel>Role</AdminLabel>
           <AdminSelect value={editRole} onChange={(e) => setEditRole(e.target.value)}>
             <option value="doctor">Doctor</option>
@@ -1399,7 +1401,7 @@ export function AdminPanel() {
             <option value="receptionist">Receptionist</option>
             <option value="admin">Admin</option>
           </AdminSelect>
-        </div>
+        </label>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -1417,11 +1419,11 @@ export function AdminPanel() {
         }
       >
         <div className="space-y-4">
-          <div>
+          <label className="block">
             <AdminLabel>Name</AdminLabel>
             <AdminInput value={editTypeName} onChange={(e) => setEditTypeName(e.target.value)} />
-          </div>
-          <div>
+          </label>
+          <label className="block">
             <AdminLabel>Duration (min)</AdminLabel>
             <AdminInput
               type="number"
@@ -1429,11 +1431,11 @@ export function AdminPanel() {
               value={editTypeDuration}
               onChange={(e) => setEditTypeDuration(e.target.value)}
             />
-          </div>
-          <div>
+          </label>
+          <label className="block">
             <AdminLabel>Description</AdminLabel>
             <AdminInput value={editTypeDesc} onChange={(e) => setEditTypeDesc(e.target.value)} />
-          </div>
+          </label>
         </div>
       </ConfirmDialog>
     </>

@@ -31,7 +31,7 @@ export function EnablePushAlerts({ queueNumber, className }: EnablePushAlertsPro
   if (state === "subscribed") {
     return (
       <p className="text-label-sm text-green-700">
-        Turn notifications enabled — we&apos;ll alert you when you&apos;re called.
+        Turn notifications enabled. We&apos;ll alert you when you&apos;re called.
       </p>
     );
   }

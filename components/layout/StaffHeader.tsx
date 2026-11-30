@@ -8,6 +8,13 @@ import type { StaffProfile } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
+const ROLE_LABEL: Record<string, string> = {
+  admin: "Admin",
+  receptionist: "Reception",
+  nurse: "Nurse",
+  doctor: "Doctor",
+};
+
 export function StaffHeader({ staff }: { staff: StaffProfile }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -31,40 +38,43 @@ export function StaffHeader({ staff }: { staff: StaffProfile }) {
     staff.role === "doctor"
       ? `Dr. ${staff.last_name}`
       : `${staff.first_name} ${staff.last_name}`;
+  const roleLabel = ROLE_LABEL[staff.role] ?? staff.role;
 
   const links: Array<{ href: string; label: string; external?: boolean }> = [
-    { href: "/dashboard", label: "Dashboard" },
+    { href: "/dashboard", label: "Queue" },
   ];
   if (staff.role === "admin" || staff.role === "receptionist") {
     links.push({ href: "/dashboard/booking", label: "Booking" });
   }
-  links.push({ href: "/queue", label: "Queue Display", external: true });
+  links.push({ href: "/queue", label: "Waiting-room display", external: true });
   if (staff.role === "admin") {
     links.push({ href: "/admin", label: "Admin" });
   }
 
+  const isActive = (href: string) => pathname === href;
   const linkClass = (href: string) =>
     cn(
-      "text-body-md font-medium transition-colors px-3 py-1.5 rounded-lg",
-      pathname === href || (href === "/dashboard" && pathname.startsWith("/dashboard"))
-        ? "text-primary font-semibold bg-primary/10"
-        : "text-on-surface-variant hover:text-primary hover:bg-surface-container-low"
+      "inline-flex min-h-10 items-center rounded-md px-3 text-body-sm font-medium transition-colors duration-micro",
+      isActive(href)
+        ? "bg-accent text-accent-foreground"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
     );
 
   return (
     <header className="careq-navbar sticky top-0 z-50">
-      <div className="max-w-careq mx-auto px-margin-mobile md:px-margin-desktop flex items-center justify-between h-16">
-        <div className="flex items-center gap-lg flex-1 min-w-0">
-          <Link href="/dashboard" className="text-headline-md font-bold text-primary shrink-0">
+      <div className="max-w-careq mx-auto px-4 md:px-6 flex items-center justify-between h-14 gap-4">
+        <div className="flex items-center gap-4 flex-1 min-w-0">
+          <Link href="/dashboard" className="text-title-md font-bold text-primary shrink-0">
             CAREQ
           </Link>
-          <nav className="hidden sm:flex items-center gap-1" aria-label="Staff">
+          <nav className="hidden md:flex items-center gap-1" aria-label="Staff">
             {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                target={"external" in link && link.external ? "_blank" : undefined}
-                rel={"external" in link && link.external ? "noopener noreferrer" : undefined}
+                target={link.external ? "_blank" : undefined}
+                rel={link.external ? "noopener noreferrer" : undefined}
+                aria-current={isActive(link.href) ? "page" : undefined}
                 className={linkClass(link.href)}
               >
                 {link.label}
@@ -74,43 +84,52 @@ export function StaffHeader({ staff }: { staff: StaffProfile }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-body-sm text-on-surface-variant hidden md:inline truncate max-w-[160px]">
-            {displayName}
-          </span>
+          <p className="flex items-center gap-2 min-w-0 text-body-sm">
+            <span className="rounded-sm bg-secondary px-2 py-0.5 text-label-sm text-secondary-foreground">
+              {roleLabel}
+            </span>
+            <span className="hidden sm:inline truncate max-w-[12rem] text-foreground">{displayName}</span>
+          </p>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={logout}
-            className="hidden sm:inline-flex gap-1"
+            className="hidden md:inline-flex"
           >
-            <LogOut className="h-4 w-4" />
-            Logout
+            <LogOut aria-hidden />
+            Log out
           </Button>
-          <button
+          <Button
             type="button"
-            className="sm:hidden text-primary p-1 rounded-lg hover:bg-muted"
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
+            aria-controls="staff-mobile-nav"
           >
-            {menuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
+            {menuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
+          </Button>
         </div>
       </div>
 
       {menuOpen && (
-        <nav className="sm:hidden border-t border-border bg-card flex flex-col" aria-label="Staff mobile">
-          <span className="px-4 py-2 text-label-sm text-muted-foreground uppercase tracking-wide border-b border-border">
-            {displayName}
-          </span>
+        <nav
+          id="staff-mobile-nav"
+          className="md:hidden border-t border-border bg-card flex flex-col p-2"
+          aria-label="Staff mobile"
+        >
+          <p className="px-3 py-2 text-body-sm text-muted-foreground sm:hidden">{displayName}</p>
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              target={"external" in link && link.external ? "_blank" : undefined}
-              rel={"external" in link && link.external ? "noopener noreferrer" : undefined}
-              className={cn("px-4 py-3 border-b border-border", linkClass(link.href))}
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
+              aria-current={isActive(link.href) ? "page" : undefined}
+              className={cn(linkClass(link.href), "min-h-11")}
             >
               {link.label}
             </Link>
@@ -118,10 +137,10 @@ export function StaffHeader({ staff }: { staff: StaffProfile }) {
           <button
             type="button"
             onClick={logout}
-            className="px-4 py-3 text-left text-body-sm text-muted-foreground hover:text-primary flex items-center gap-2"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-body-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <LogOut className="h-4 w-4" />
-            Logout
+            <LogOut className="h-4 w-4" aria-hidden />
+            Log out
           </button>
         </nav>
       )}

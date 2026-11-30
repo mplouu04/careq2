@@ -1,13 +1,7 @@
 import { redirect } from "next/navigation";
-import { Inter } from "next/font/google";
 import { getStaffSession } from "@/lib/auth";
-import { AdminHeader } from "@/components/admin/AdminHeader";
+import { StaffHeader } from "@/components/layout/StaffHeader";
 import { SkipToContent } from "@/components/layout/SkipToContent";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-admin",
-});
 
 export default async function AdminLayout({
   children,
@@ -19,15 +13,13 @@ export default async function AdminLayout({
   if (session.staff.role !== "admin") redirect("/dashboard");
 
   return (
-    <div
-      className={`${inter.variable} min-h-screen bg-[#F3F4F6] font-[family-name:var(--font-admin),Inter,system-ui,sans-serif]`}
-    >
+    <div className="min-h-screen bg-background">
       <SkipToContent />
-      <AdminHeader staff={session.staff} />
+      <StaffHeader staff={session.staff} />
       <main
         id="main-content"
         tabIndex={-1}
-        className="px-6 py-7 outline-none"
+        className="mx-auto max-w-careq px-4 py-6 md:px-6 outline-none"
       >
         {children}
       </main>

@@ -1,68 +1,70 @@
+/* Hallmark · checked: 2026-11-30 · genre: modern-minimal (inferred) · shape: app screen
+ * floor: static 0 FAIL / 1 WARN (gate 70, legacy admin toast), rendered tier not run · fixed: 7, 10a, 19, 20, 29, 34, 48, 54, 67, 74 · structural: printed in CF-05 report
+ * built: the project · redesign: polish · tokens: design-system/MASTER.md */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Clinical Precision — see design-system/MASTER.md */
-    --background: 250 100% 99%;
-    --foreground: 222 47% 11%;
+    /* Single token set. HSL triplets so Tailwind can apply alpha: hsl(var(--x) / 0.5). */
+    --background: 180 9% 97%;
+    --foreground: 192 24% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 192 24% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 222 100% 39%;
+    --popover-foreground: 192 24% 11%;
+
+    --primary: 184 76% 24%;
+    --primary-hover: 184 76% 19%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 240 33% 97%;
-    --muted-foreground: 228 9% 36%;
-    --accent: 214 89% 93%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 42%;
+    --accent: 182 38% 92%;
+    --accent-foreground: 184 76% 17%;
+
+    --secondary: 190 14% 91%;
+    --secondary-foreground: 192 24% 11%;
+    --muted: 190 14% 95%;
+    --muted-foreground: 192 9% 35%;
+
+    /* --border separates regions; --input bounds controls and must keep 3:1 against --card. */
+    --border: 190 12% 86%;
+    --input: 192 9% 52%;
+    --ring: 184 76% 24%;
+
+    --destructive: 0 68% 40%;
     --destructive-foreground: 0 0% 100%;
-    --border: 228 20% 87%;
-    --input: 228 20% 87%;
-    --ring: 222 100% 39%;
-    --radius: 0.75rem;
-    --status-waiting: 222 100% 39%;
-    --status-called: 142 72% 28%;
-    --status-completed: 215 16% 47%;
-    --status-no-show: 25 90% 32%;
-    --secondary-container: 214 89% 93%;
-    --on-secondary-container: 215 25% 40%;
-    /* Clinical Precision surface tokens (see design-system/MASTER.md) */
-    --surface: 250 100% 99%;
-    --on-surface: 222 47% 11%;
-    --on-surface-variant: 228 9% 36%;
-    --outline-variant: 228 20% 87%;
-    --surface-container-lowest: 0 0% 100%;
-    --surface-container-low: 240 60% 98%;
-    --surface-container: 240 50% 96%;
-    --surface-container-high: 240 40% 94%;
-    --surface-variant: 228 25% 90%;
+    --destructive-subtle: 0 70% 96%;
+    --success: 150 62% 25%;
+    --success-subtle: 150 40% 93%;
+    --warning: 30 90% 29%;
+    --warning-subtle: 40 85% 92%;
+    --info: 208 68% 36%;
+    --info-subtle: 208 70% 95%;
+
+    /* Queue status always pairs one of these with a text label. */
+    --status-waiting: var(--info);
+    --status-called: var(--primary);
+    --status-in-service: var(--success);
+    --status-completed: var(--muted-foreground);
+    --status-no-show: var(--warning);
+
+    --radius: 0.5rem;
+    --dur-micro: 120ms;
+    --dur-short: 200ms;
   }
 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 222 100% 55%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 222 100% 55%;
+  /* Waiting-room TV: dark, high contrast, read from across a room. */
+  .theme-display {
+    --background: 192 30% 8%;
+    --foreground: 180 20% 96%;
+    --card: 192 26% 13%;
+    --card-foreground: 180 20% 96%;
+    --muted: 192 22% 17%;
+    --muted-foreground: 190 12% 74%;
+    --border: 192 18% 24%;
+    --primary: 184 76% 28%;
+    --accent: 182 50% 70%;
+    --accent-foreground: 192 30% 8%;
   }
 }
 
@@ -70,9 +72,20 @@
   * {
     @apply border-border;
   }
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     line-height: 1.5;
+  }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  .theme-display :where(a, button, [tabindex]):focus-visible {
+    outline-color: hsl(var(--accent));
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -86,265 +99,15 @@
   }
 }
 
-/* ── Legacy aliases (migrate screens off these gradually) ───────────────── */
-.careq-card {
-  @apply rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm transition-shadow duration-200;
-}
-
-.careq-card-interactive:hover {
-  @apply shadow-md cursor-pointer;
-}
-
-.careq-navbar {
-  @apply bg-surface/95 backdrop-blur-sm shadow-sm border-b border-outline-variant;
-}
-
-/* ── Queue TV display ─────────────────────────────────────────────────────── */
-.current-patient-section {
-  background-color: hsl(var(--primary));
-  color: white;
-  min-height: 100vh;
-}
-
-.upcoming-queue-section {
-  @apply bg-card min-h-screen overflow-y-auto;
-}
-
-/* TV / queue board: never force full viewport height on the side rail */
-.queue-board .upcoming-queue-section {
-  min-height: 0;
-}
-
-@keyframes queue-card-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.queue-board-card-content {
-  animation: queue-card-fade-in 150ms ease both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .queue-board-card-content {
-    animation: none;
-  }
-}
-
-.current-patient-card {
-  @apply bg-card rounded-xl text-foreground mx-auto max-w-xl shadow-lg;
-}
-
-.font-mono-careq {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.queue-number-lg {
-  @apply text-[5rem] font-bold text-primary font-mono-careq;
-}
-
-.queue-number-sm {
-  @apply text-body-md font-bold text-primary font-mono-careq bg-primary/10 inline-block py-0.5 px-4 rounded-full min-w-[60px] text-center shrink-0;
-}
-
-@keyframes pulse-green {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 hsl(var(--status-called) / 0.4);
-  }
-  50% {
-    box-shadow: 0 0 0 14px hsl(var(--status-called) / 0);
-  }
-}
-
-.called-banner {
-  animation: pulse-green 1.8s ease-in-out infinite;
-}
-
-@keyframes pulse-card-border {
-  0%,
-  100% {
-    border-color: hsl(var(--primary));
-  }
-  50% {
-    border-color: hsl(var(--primary) / 0.4);
-  }
-}
-
-.called-card-border {
-  border: 2px solid hsl(var(--primary));
-  animation: pulse-card-border 1.5s ease-in-out infinite;
-}
-
-@keyframes slide-banner-in {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slide-banner-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-}
-
-.called-banner-slide-in {
-  animation: slide-banner-in 300ms ease-out forwards;
-}
-
-.called-banner-slide-out {
-  animation: slide-banner-out 300ms ease-in forwards;
-}
-
-@keyframes status-badge-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.status-badge-called {
-  animation: status-badge-pulse 1.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .called-banner,
-  .called-card-border,
-  .called-banner-slide-in,
-  .called-banner-slide-out,
-  .status-badge-called {
-    animation: none;
-  }
-}
-
-.patient-name {
-  @apply text-[1.8rem] mb-4;
-}
-
-.patient-info {
-  @apply flex justify-center gap-8 mt-4 flex-wrap;
-}
-
-.info-item {
-  @apply flex items-center gap-2;
-}
-
-.upcoming-list {
-  @apply list-none p-0 m-0;
-}
-
-.upcoming-item {
-  @apply flex items-center gap-6 p-4 border-b border-border transition-colors duration-200 hover:bg-muted/50;
-}
-
-.patient-details {
-  @apply flex-grow;
-}
-
-.appointment-time {
-  @apply text-muted-foreground text-body-sm;
-}
-
-.est-wait-badge {
-  @apply inline-block bg-status-called text-white text-label-sm font-semibold py-0.5 px-2 rounded-full ml-1;
-}
-
-.position-badge {
-  @apply inline-block bg-primary text-primary-foreground text-label-sm py-0.5 px-2 rounded-full;
-}
-
-.analytics-value {
-  @apply text-headline-md font-bold text-primary;
-}
-
-.analytics-label {
-  @apply text-label-sm text-muted-foreground uppercase tracking-wide;
-}
-
-.icon-circle {
-  @apply w-[60px] h-[60px] rounded-full flex items-center justify-center mx-auto mb-4;
-}
-
-.auth-container {
-  @apply max-w-lg w-full mx-auto bg-card rounded-xl shadow-lg overflow-hidden;
-}
-
-.auth-header-tab {
-  @apply flex border-b border-border;
-}
-
-.auth-tab-item {
-  @apply flex-1 text-center p-4 font-medium;
-}
-
-.auth-tab-item.active {
-  @apply text-primary border-b-[3px] border-primary;
-}
-
-.auth-body {
-  @apply p-8;
-}
-
-.careq-input {
-  @apply w-full rounded-lg border border-input bg-background px-4 py-3 text-body-md transition-colors;
-}
-
-.careq-input:focus {
-  @apply outline-none ring-2 ring-ring ring-offset-2 border-primary;
-}
-
-.glass-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-@media (max-width: 768px) {
-  .queue-number-lg {
-    font-size: 3rem;
-  }
-  .patient-name {
-    font-size: 1.4rem;
-  }
-  .patient-info {
-    @apply flex-col gap-2;
-  }
-  .analytics-value {
-    @apply text-headline-sm;
-  }
-}
-
-@media (max-width: 576px) {
-  .current-patient-section,
-  .upcoming-queue-section {
-    min-height: auto;
-  }
-  .upcoming-item {
-    @apply gap-3 py-2.5;
-  }
-}
-
-@media (max-width: 640px) {
-  .current-patient-card {
-    @apply max-w-full px-4 py-6;
-  }
+@layer components {
+  /* The one container recipe: border, no shadow. */
   .careq-card {
-    @apply p-4;
+    @apply rounded-lg border border-border bg-card text-card-foreground;
+  }
+  .careq-card-interactive {
+    @apply transition-colors duration-micro hover:border-primary;
+  }
+  .careq-navbar {
+    @apply border-b border-border bg-card;
   }
 }

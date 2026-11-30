@@ -179,7 +179,7 @@ export function PatientSearch() {
                     onClick={() => continueWithIntent("book")}
                   >
                     <LogIn className="h-4 w-4" />
-                    Yes — continue to book
+                    Yes, continue to book
                   </CareqButton>
                   <Button
                     type="button"
@@ -199,7 +199,7 @@ export function PatientSearch() {
                     onClick={() => continueWithIntent("checkin")}
                   >
                     <LogIn className="h-4 w-4" />
-                    Yes — continue to check-in
+                    Yes, continue to check-in
                   </CareqButton>
                   <Button
                     type="button"
@@ -316,7 +316,7 @@ export function PatientSearch() {
                   required
                   aria-required="true"
                   aria-describedby={phoneHintId}
-                  className="font-mono-careq tracking-widest"
+                  className="font-mono tracking-widest"
                 />
               </div>
             </div>

@@ -1,9 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { CareqButton, FormLabel, FormSelect, FormError, FormHelperText } from "@/components/careq";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import {
+  CareqButton,
+  FormLabel,
+  FormSelect,
+  FormError,
+  FormHelperText,
+  LoadingState,
+  StatusBadge,
+  type QueueStatusVariant,
+} from "@/components/careq";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+
+const APPT_VARIANT: Record<string, QueueStatusVariant> = {
+  pending: "pending",
+  confirmed: "confirmed",
+  checked_in: "in_service",
+  completed: "completed",
+  cancelled: "cancelled",
+  no_show: "no_show",
+};
 
 type Service = { id: string; code: string; name: string };
 type Slot = {
@@ -151,7 +170,7 @@ export function PatientBookingFlow() {
   }
 
   if (!ready) {
-    return <p className="text-body-md text-on-surface-variant">Loading…</p>;
+    return <LoadingState label="Loading…" className="py-2" />;
   }
 
   if (!authed) {
@@ -160,7 +179,7 @@ export function PatientBookingFlow() {
         <p className="text-body-md text-on-surface">
           Verify your email first so we know which profile to book for.
         </p>
-        <Button asChild className="min-h-[44px] w-full">
+        <Button asChild size="lg" className="w-full">
           <a href="/patient/verify">Verify email</a>
         </Button>
       </div>
@@ -170,7 +189,12 @@ export function PatientBookingFlow() {
   return (
     <div className="space-y-8">
       {error && <FormError message={error} />}
-      {info && !error && <FormHelperText>{info}</FormHelperText>}
+      {info && !error && (
+        <Alert variant="success">
+          <CheckCircle2 aria-hidden />
+          <AlertDescription>{info}</AlertDescription>
+        </Alert>
+      )}
 
       <form onSubmit={book} className="space-y-4" method="post">
         <div>
@@ -231,32 +255,32 @@ export function PatientBookingFlow() {
             Doctor choice is optional and not required for ordinary booking.
           </FormHelperText>
         </div>
-        <CareqButton
-          type="submit"
-          disabled={loading || !slotId}
-          className="w-full min-h-[44px]"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        <CareqButton type="submit" disabled={loading || !slotId} className="w-full">
+          {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
           Book appointment
         </CareqButton>
       </form>
 
       <section className="space-y-3">
-        <h2 className="text-title-md font-semibold text-on-surface">Your appointments</h2>
+        <h2 className="text-title-md text-foreground">Your appointments</h2>
         {appointments.length === 0 ? (
-          <p className="text-body-sm text-on-surface-variant">No appointments yet.</p>
+          <p className="text-body-sm text-muted-foreground">No appointments yet.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border rounded-md border border-border">
             {appointments.map((a) => (
               <li
                 key={a.id}
-                className="flex flex-col gap-2 rounded-xl border border-outline-variant p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="text-body-md font-medium text-on-surface">
-                    {a.serviceName ?? "Visit"} · {a.status}
+                  <p className="flex flex-wrap items-center gap-2 text-body-md font-medium text-foreground">
+                    {a.serviceName ?? "Visit"}
+                    <StatusBadge
+                      status={APPT_VARIANT[a.status] ?? "pending"}
+                      label={a.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
+                    />
                   </p>
-                  <p className="text-body-sm text-on-surface-variant">
+                  <p className="text-body-sm text-muted-foreground">
                     {a.startsAt
                       ? new Date(a.startsAt).toLocaleString([], {
                           dateStyle: "medium",

@@ -23,7 +23,7 @@ export default function TermsPage() {
       <p>
         CareQ is a <strong className="text-on-surface">queue and appointment coordination tool</strong>.
         It does not provide medical advice, diagnosis, or treatment. If you have a medical emergency,
-        call local emergency services or go to the nearest emergency facility—do not rely on this
+        call local emergency services or go to the nearest emergency facility. Do not rely on this
         website for urgent care.
       </p>
 
@@ -49,7 +49,7 @@ export default function TermsPage() {
           <Link href="/my-appointments">My appointments</Link> using the phone number on file.
         </li>
         <li>
-          Clinic-specific late / no-show policies may apply in person—ask the front desk. This site
+          Clinic-specific late / no-show policies may apply in person. Ask the front desk. This site
           does not process payments or refunds online.
         </li>
       </ul>

@@ -2,19 +2,21 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Status is never colour-only: every badge carries a text label. */
 const statusBadgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-sm font-semibold uppercase tracking-wide",
+  "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-label-sm font-semibold",
   {
     variants: {
       status: {
-        waiting: "bg-primary/10 text-primary",
-        called: "bg-status-called/15 text-status-called",
+        waiting: "bg-info-subtle text-info",
+        called: "bg-primary text-primary-foreground",
+        in_service: "bg-success-subtle text-success",
         completed: "bg-muted text-muted-foreground",
-        error: "bg-destructive/10 text-destructive",
-        pending: "bg-secondary-container text-on-secondary-container",
-        confirmed: "bg-status-called/15 text-status-called",
+        error: "bg-destructive-subtle text-destructive",
+        pending: "bg-accent text-accent-foreground",
+        confirmed: "bg-success-subtle text-success",
         cancelled: "bg-muted text-muted-foreground",
-        no_show: "bg-status-no-show/15 text-status-no-show",
+        no_show: "bg-warning-subtle text-warning",
       },
     },
     defaultVariants: {

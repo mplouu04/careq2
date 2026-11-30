@@ -13,6 +13,9 @@
 /.cache/
 .cache/
 
+# Hallmark / CF-05 visual artifacts (screenshots, logs, session state)
+.hallmark/
+
 # next.js
 /.next/
 /out/

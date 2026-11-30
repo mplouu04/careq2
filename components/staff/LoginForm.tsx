@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, Eye, EyeOff, Loader2 } from "lucide-react";
 import { CareqButton, FormLabel, FormInput, FormError } from "@/components/careq";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 /**
  * Staff login — credentials submitted via POST body only (never query string).
@@ -61,7 +60,7 @@ export function LoginForm() {
       {error && <FormError message={error} />}
 
       <div>
-        <FormLabel htmlFor="loginEmail">Email Address</FormLabel>
+        <FormLabel htmlFor="loginEmail">Email</FormLabel>
         <FormInput
           id="loginEmail"
           name="email"
@@ -71,7 +70,6 @@ export function LoginForm() {
           spellCheck={false}
           placeholder="you@clinic.com"
           enterKeyHint="next"
-          aria-describedby={error ? "login-error" : undefined}
         />
       </div>
 
@@ -91,29 +89,30 @@ export function LoginForm() {
             type="button"
             variant="outline"
             onClick={() => setShowPassword((v) => !v)}
-            className={cn("h-11 rounded-l-none px-3 shrink-0")}
+            className="h-12 min-h-12 rounded-l-none px-3 shrink-0 active:scale-100"
             aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
           >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
           </Button>
         </div>
       </div>
 
-      <CareqButton type="submit" disabled={loading} className="w-full min-h-[44px]">
+      <CareqButton type="submit" disabled={loading} className="w-full">
         {loading ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Signing in...
+            <Loader2 className="animate-spin" aria-hidden />
+            Signing in…
           </>
         ) : (
           <>
-            <LogIn className="h-4 w-4" />
+            <LogIn aria-hidden />
             Login
           </>
         )}
       </CareqButton>
 
-      <p className="text-center text-body-sm text-on-surface-variant">
+      <p className="text-center text-body-sm text-muted-foreground">
         New staff account?{" "}
         <span className="font-medium text-foreground">Contact your clinic administrator.</span>
       </p>

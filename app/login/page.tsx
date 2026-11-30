@@ -1,55 +1,37 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { LoginForm } from "@/components/staff/LoginForm";
-import { CareqCard, FormPageSkeleton } from "@/components/careq";
+import { SkipToContent } from "@/components/layout/SkipToContent";
+import { CareqCard, FormPageSkeleton, PageHeader } from "@/components/careq";
 
 export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <header className="px-margin-mobile md:px-margin-desktop py-5 flex items-center justify-between max-w-careq mx-auto w-full">
-        <Link href="/" className="text-headline-md font-bold text-primary">
-          CAREQ
-        </Link>
-        <Link
-          href="/"
-          className="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 min-h-[44px]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Home
-        </Link>
+      <SkipToContent />
+      <header className="careq-navbar">
+        <div className="mx-auto flex h-14 max-w-careq items-center px-4 md:px-6">
+          <Link href="/" className="inline-flex min-h-11 items-center text-title-md font-bold text-primary">
+            CAREQ
+          </Link>
+        </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-margin-mobile md:px-margin-desktop pb-12">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <h1 className="text-headline-lg font-bold text-on-surface tracking-tight">
-              Staff portal
-            </h1>
-            <p className="text-body-md text-on-surface-variant mt-2">
-              Sign in to manage today&apos;s queue
-            </p>
-          </div>
-          <CareqCard className="p-6 md:p-8 border-t-4 border-t-primary">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 pb-12 pt-8 md:pt-16 outline-none">
+        <div className="mx-auto w-full max-w-sm">
+          <PageHeader title="Staff sign-in" subtitle="Reception, nurses, doctors and administrators." />
+          <CareqCard className="p-5 md:p-6">
             <Suspense fallback={<FormPageSkeleton />}>
               <LoginForm />
             </Suspense>
           </CareqCard>
-          <p className="text-center text-body-sm text-on-surface-variant mt-6">
-            <Link href="/" className="hover:text-primary underline-offset-2 hover:underline">
-              Patient check-in
-            </Link>
-            {" · "}
-            <Link href="/queue" className="hover:text-primary underline-offset-2 hover:underline">
-              Queue board
+          <p className="mt-6 text-body-sm text-muted-foreground">
+            Patient?{" "}
+            <Link href="/" className="text-primary underline underline-offset-4">
+              Go to patient services
             </Link>
           </p>
         </div>
       </main>
-
-      <footer className="py-6 text-center text-label-sm text-on-surface-variant border-t border-outline-variant">
-        © {new Date().getFullYear()} CAREQ Queue Management
-      </footer>
     </div>
   );
 }

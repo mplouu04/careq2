@@ -12,7 +12,7 @@ export function StatsRowSkeleton({
     <div
       className={cn("grid grid-cols-1 sm:grid-cols-3 gap-3", className)}
       aria-label="Loading stats"
-      aria-busy="true"
+      role="status" aria-busy="true"
     >
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton key={i} className="h-24 w-full rounded-xl" />
@@ -34,7 +34,7 @@ export function QueueColumnsSkeleton({
     <div
       className={cn("grid md:grid-cols-3 gap-5", className)}
       aria-label="Loading queue"
-      aria-busy="true"
+      role="status" aria-busy="true"
     >
       {Array.from({ length: columns }).map((_, i) => (
         <div key={i} className="space-y-3">
@@ -50,7 +50,7 @@ export function QueueColumnsSkeleton({
 
 export function DashboardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("space-y-6", className)} aria-label="Loading dashboard" aria-busy="true">
+    <div className={cn("space-y-6", className)} aria-label="Loading dashboard" role="status" aria-busy="true">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
           <Skeleton className="h-8 w-48" />
@@ -69,7 +69,7 @@ export function AdminPanelSkeleton({ className }: { className?: string }) {
     <div
       className={cn("grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]", className)}
       aria-label="Loading admin panel"
-      aria-busy="true"
+      role="status" aria-busy="true"
     >
       <Skeleton className="h-64 rounded-xl" />
       <div className="space-y-4">
@@ -93,7 +93,7 @@ export function DoctorCardsSkeleton({
     <div
       className={cn("grid gap-3 sm:grid-cols-2", className)}
       aria-label="Loading doctors"
-      aria-busy="true"
+      role="status" aria-busy="true"
     >
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton key={i} className="h-24 w-full rounded-xl" />
@@ -110,7 +110,7 @@ export function AppointmentListSkeleton({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-3", className)} aria-label="Loading appointments" aria-busy="true">
+    <div className={cn("space-y-3", className)} aria-label="Loading appointments" role="status" aria-busy="true">
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton key={i} className="h-28 w-full rounded-xl" />
       ))}
@@ -123,7 +123,7 @@ export function QueueBoardSkeleton({ className }: { className?: string }) {
     <div
       className={cn("flex flex-col lg:flex-row h-screen", className)}
       aria-label="Loading queue board"
-      aria-busy="true"
+      role="status" aria-busy="true"
     >
       <div className="w-full lg:w-2/3 p-6 md:p-8 space-y-6">
         <Skeleton className="h-10 w-48 bg-white/20" />
@@ -145,7 +145,7 @@ export function QueueBoardSkeleton({ className }: { className?: string }) {
 
 export function FormPageSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("space-y-5 max-w-xl", className)} aria-label="Loading" aria-busy="true">
+    <div className={cn("space-y-5 max-w-xl", className)} aria-label="Loading" role="status" aria-busy="true">
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-4 w-72 max-w-full" />
       <Skeleton className="h-64 w-full rounded-xl" />

@@ -4,9 +4,7 @@ type CareqCardProps = React.ComponentProps<"div"> & {
   hoverable?: boolean;
 };
 
-/**
- * Branded surface card — white background, subtle border, no layout-shift hover.
- */
+/** The one container recipe (.careq-card in globals.css): card surface, border, no shadow. */
 export function CareqCard({
   className,
   hoverable,
