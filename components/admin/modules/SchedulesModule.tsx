@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BookingInventory } from "./BookingInventory";
 import { PageHeader, LoadingState, FormError, FormLabel, CareqButton } from "@/components/careq";
 
 type HourRow = {
@@ -12,19 +13,8 @@ type HourRow = {
   is_closed: boolean;
 };
 
-type Availability = {
-  id: string;
-  doctorName: string;
-  serviceName: string | null;
-  roomName: string | null;
-  startsAt: string;
-  endsAt: string;
-  isActive: boolean;
-};
-
 export function SchedulesModule() {
   const [hours, setHours] = useState<HourRow[] | null>(null);
-  const [availability, setAvailability] = useState<Availability[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,12 +22,10 @@ export function SchedulesModule() {
     const res = await fetch("/api/admin/schedules");
     const body = (await res.json()) as {
       hours?: HourRow[];
-      availability?: Availability[];
       error?: string;
     };
     if (!res.ok) throw new Error(body.error ?? "Unable to load schedules");
     setHours(body.hours ?? []);
-    setAvailability(body.availability ?? []);
   }
 
   useEffect(() => {
@@ -82,7 +70,7 @@ export function SchedulesModule() {
     <div className="space-y-10">
       <PageHeader
         title="Schedules"
-        subtitle="Clinic operating hours and recent doctor availability windows from the live capacity model."
+        subtitle="Manage clinic opening hours, doctor working windows and leave."
       />
       {error && <FormError message={error} />}
       {!hours && !error && <LoadingState label="Loading schedules…" />}
@@ -135,29 +123,7 @@ export function SchedulesModule() {
         </form>
       )}
 
-      <section>
-        <h2 className="text-title-md text-foreground">Doctor availability</h2>
-        <p className="mt-1 text-body-sm text-muted-foreground">
-          Read-only view of configured availability windows. Preferential patient requests never override assignment.
-        </p>
-        {availability.length === 0 ? (
-          <p className="mt-4 text-body-sm text-muted-foreground">No doctor availability rows yet.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-border">
-            {availability.map((a) => (
-              <li key={a.id} className="py-3 text-body-sm">
-                <p className="font-medium text-foreground">{a.doctorName}</p>
-                <p className="text-muted-foreground">
-                  {new Date(a.startsAt).toLocaleString()} to {new Date(a.endsAt).toLocaleString()}
-                  {a.serviceName ? ` · ${a.serviceName}` : ""}
-                  {a.roomName ? ` · ${a.roomName}` : ""}
-                  {a.isActive ? "" : " · inactive"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <BookingInventory mode="doctors" />
     </div>
   );
 }

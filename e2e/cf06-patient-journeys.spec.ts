@@ -329,6 +329,46 @@ test.describe("CF-06 patient journeys", () => {
     await ctx.close();
   });
 
+  test("previous-doctor fallback requires an explicit clinic-first choice", async ({ browser, baseURL }) => {
+    const slot = await ensureSlot();
+    const { token } = await seedPatient(`cf06.followup.${randomUUID().slice(0, 8)}@careq.local`);
+    const ctx = await patientContext(browser, baseURL!, token);
+    try {
+      const page = await ctx.newPage();
+      page.setDefaultTimeout(15_000);
+      const doctorId = randomUUID();
+      const submitted: (string | null)[] = [];
+      await page.route("**/api/visits/history", (route) => route.fulfill({ json: { previousConsultingDoctorId: doctorId } }));
+      await page.route("**/api/appointments", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        const payload: { preferredDoctorStaffId: string | null } = route.request().postDataJSON();
+        submitted.push(payload.preferredDoctorStaffId);
+        if (payload.preferredDoctorStaffId) return route.fulfill({
+          status: 409,
+          json: { error: "That doctor is unavailable for this time. Try another date or turn off the doctor preference for clinic-first booking." },
+        });
+        return route.fulfill({ json: { ok: true, appointmentId: randomUUID() } });
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/patient/book?service=${slot.serviceId}`);
+      await page.locator("fieldset").filter({ hasText: /^Date/ }).getByRole("button").first().click();
+      await page.locator("fieldset").filter({ hasText: /^Time/ }).getByRole("button", { name: /available/i }).first().click();
+      const preference = page.getByRole("checkbox", { name: /prefer the same doctor/i });
+      await preference.check();
+      await page.getByRole("button", { name: /reserve this time/i }).click();
+      await expect(page.getByText(/that doctor is unavailable/i)).toBeVisible();
+      await expect(preference).toBeChecked();
+      expect(submitted).toEqual([doctorId]);
+      await page.screenshot({ path: ".hallmark/screens/fa05/patient/booking-fallback/390x844.png", fullPage: true });
+      await preference.uncheck();
+      await page.getByRole("button", { name: /reserve this time/i }).click();
+      await expect(page.getByText("Appointment booked", { exact: true })).toBeVisible();
+      expect(submitted).toEqual([doctorId, null]);
+    } finally {
+      await ctx.close();
+    }
+  });
+
   test("network failure surfaces on booking reserve", async ({ browser, baseURL }) => {
     const { token } = await seedPatient(`cf06.net.${randomUUID().slice(0, 8)}@careq.local`);
     const ctx = await patientContext(browser, baseURL!, token);

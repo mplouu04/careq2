@@ -29,6 +29,7 @@ Legacy migrations are preserved in Git history and archived at:
 19. `1023_patient_identity.sql` - permanent patient numbers, transactional duplicate review and verified portal sessions
 20. `1024_display_pairing_and_schedule_audit.sql` - revocable display sessions and atomic schedule auditing
 21. `1025_booking_service_and_horizon.sql` - enforce active services and the booking horizon in clinic time
+22. `1026_admin_schedule_inventory.sql` - atomic administrator doctor availability and capacity inventory with reservation conflict checks
 
 ## Local fictional fixtures
 

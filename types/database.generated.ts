@@ -1131,6 +1131,10 @@ export type Database = {
         Returns: boolean
       }
       is_active_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      manage_booking_inventory: {
+        Args: { p_actor: string; p_change: Json }
+        Returns: undefined
+      }
       next_ticket_sequence: { Args: { p_clinic_day: string }; Returns: number }
       nursing_assessment_clinical_json: {
         Args: {

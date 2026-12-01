@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BookingInventory } from "./BookingInventory";
 import {
   PageHeader,
   LoadingState,
@@ -70,7 +71,7 @@ export function BookingSettingsModule() {
   }
 
   return (
-    <div>
+    <div className="space-y-8">
       <PageHeader
         title="Booking settings"
         subtitle="Clinic-first capacity rules for ordinary appointments. Individual patient booking stays with reception or the patient portal."
@@ -119,6 +120,7 @@ export function BookingSettingsModule() {
           <CareqButton type="submit" disabled={busy}>Save settings</CareqButton>
         </form>
       )}
+      <BookingInventory mode="capacity" />
     </div>
   );
 }

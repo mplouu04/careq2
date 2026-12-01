@@ -7,6 +7,12 @@ import { displayFixtureDb, localDisplayFixtures, pairFixture } from "./display-f
 const SCREENSHOTS = process.env.CAREQ_DISPLAY_SHOTS;
 const TV_VIEWPORTS = [[1280, 720], [1920, 1080], [3840, 2160]] as const;
 
+async function captureState(page: import("@playwright/test").Page, state: string) {
+  if (!SCREENSHOTS) return;
+  fs.mkdirSync(SCREENSHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SCREENSHOTS, state, "1280x720.png") });
+}
+
 function ticket(sequenceNo: number, status = "called", destination: string | null = null): PublicDisplayTicket {
   return {
     sequenceNo,
@@ -75,10 +81,12 @@ test.describe("Waiting-room display", () => {
       const secondContext = await browser.newContext({ baseURL });
       try {
         const second = await secondContext.newPage();
+        await second.setViewportSize({ width: 1280, height: 720 });
         await second.goto("/queue");
         await second.getByLabel("Pairing code").fill(code);
         await second.getByRole("button", { name: "Pair screen" }).click();
         await expect(second.locator("main [role=alert]")).toHaveText("The pairing code is invalid or expired.");
+        await captureState(second, "expired-pairing");
       } finally {
         await secondContext.close();
       }
@@ -100,11 +108,13 @@ test.describe("Waiting-room display", () => {
   });
 
   test("empty and normal boards fit the landscape sizes and a narrow browser", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     let payload = board();
     await page.route("**/api/queue/public", (route) => route.fulfill({ json: payload }));
     await page.goto("/queue");
     await expect(page.getByText("No active calls.")).toBeVisible();
     await expect(page.getByText("No waiting tickets.")).toBeVisible();
+    await captureState(page, "empty");
     payload = normalBoard;
     await page.reload();
     const latest = page.getByRole("region", { name: "Latest call" });
@@ -178,6 +188,7 @@ test.describe("Waiting-room display", () => {
   });
 
   test("connection failure hides old directions and recovers on retry", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.clock.install();
     let disconnected = false;
     await page.route("**/api/queue/public", (route) =>
@@ -192,6 +203,7 @@ test.describe("Waiting-room display", () => {
     await expect(page.getByText("Q-047")).toHaveCount(0);
     await page.clock.runFor(80_000);
     await expect(page.getByText("Disconnected")).toBeVisible();
+    await captureState(page, "disconnected");
     disconnected = false;
     await page.clock.runFor(30_000);
     await expect(page.getByRole("status")).toHaveText("Live updates");

@@ -147,8 +147,11 @@ describe("CF-04A local integration", () => {
   });
 
   it.skipIf(!run || !password)("valid staff login and session", async () => {
-    const res = await fetch("http://127.0.0.1:3000/api/auth/login", {
+    const appUrl = process.env.CAREQ_TEST_APP_URL ?? "http://127.0.0.1:3000";
+    expect(appUrl).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+    const res = await fetch(`${appUrl}/api/auth/login`, {
       method: "POST",
+      signal: AbortSignal.timeout(5_000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email: "fictional.admin@careq.local",

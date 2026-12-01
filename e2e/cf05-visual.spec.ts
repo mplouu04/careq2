@@ -20,10 +20,10 @@ for (const file of [".env.local", ".env.local.staff"]) {
 }
 
 const SHOTS = process.env.CF05_SHOTS ?? ".hallmark/screens/after";
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const PASSWORD = process.env.STAFF_LOCAL_PASSWORD ?? "";
-const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
+const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(SUPABASE_URL);
 
 const STAFF = {
   reception: "00000000-0000-4000-8000-0000000000a2",
@@ -57,6 +57,8 @@ type Role = "reception" | "nurse" | "doctor" | "admin";
 
 const SCREENS: Screen[] = [
   { name: "landing", path: "/" },
+  { name: "privacy", path: "/privacy" },
+  { name: "terms", path: "/terms" },
   { name: "patient-verify", path: "/patient/verify" },
   { name: "patient-book", path: "/patient/book", patient: true },
   { name: "patient-here", path: "/patient/here", patient: true },
@@ -72,13 +74,26 @@ const SCREENS: Screen[] = [
   { name: "nurse-queue", path: "/dashboard/assessment-queue", role: "nurse" },
   { name: "nurse-completed", path: "/dashboard/completed-assessments", role: "nurse" },
   { name: "doctor", path: "/dashboard", role: "doctor" },
+  { name: "doctor-queue", path: "/dashboard/consultation-queue", role: "doctor" },
+  { name: "doctor-history", path: "/dashboard/visit-history", role: "doctor" },
   { name: "admin", path: "/admin", role: "admin" },
+  { name: "admin-staff", path: "/admin/staff", role: "admin" },
+  { name: "admin-schedules", path: "/admin/schedules", role: "admin" },
+  { name: "admin-capacity", path: "/admin/booking-settings", role: "admin" },
+  { name: "admin-services", path: "/admin/services", role: "admin" },
+  { name: "admin-rooms", path: "/admin/rooms", role: "admin" },
+  { name: "admin-display", path: "/admin/display", role: "admin" },
+  { name: "admin-audit", path: "/admin/audit", role: "admin" },
+  { name: "admin-clinic-settings", path: "/admin/clinic-settings", role: "admin" },
+  { name: "display-unpaired", path: "/queue" },
+  { name: "display-pairing-management", path: "/queue?setup=1", role: "admin" },
   { name: "waiting-room", path: "/queue", role: "admin", tv: true },
 ];
 // Path is filled in by seed() once the with-nurse visit exists.
 const ASSESSMENT_SCREEN: Screen = { name: "nurse-assessment", path: "", role: "nurse" };
 const REVIEW_SCREEN: Screen = { name: "nurse-assessment-read-only", path: "", role: "nurse" };
-SCREENS.push(ASSESSMENT_SCREEN, REVIEW_SCREEN);
+const CONSULTATION_SCREEN: Screen = { name: "doctor-consultation", path: "", role: "doctor" };
+SCREENS.push(ASSESSMENT_SCREEN, REVIEW_SCREEN, CONSULTATION_SCREEN);
 
 function pepper() {
   return process.env.EMAIL_CODE_PEPPER || process.env.CRON_SECRET || SERVICE || "careq-local-patient-pepper";
@@ -88,7 +103,7 @@ let patientToken = "";
 const storage: Partial<Record<Role, Awaited<ReturnType<BrowserContext["storageState"]>>>> = {};
 
 async function seed() {
-  const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
+  const db = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
   const { data: svc } = await db.from("clinic_services").select("id").eq("code", "GEN").single();
   const mk = async (first: string, last: string, email: string | null) => {
     const id = randomUUID();
@@ -159,6 +174,7 @@ async function seed() {
   });
   if (completed.error) throw completed.error;
   REVIEW_SCREEN.path = `/dashboard/assessments/${review.data.visit_id}`;
+  CONSULTATION_SCREEN.path = REVIEW_SCREEN.path;
   patientToken = randomBytes(32).toString("base64url");
   const { error } = await db.from("patient_portal_sessions").insert({
     patient_id: me,
@@ -263,6 +279,53 @@ test.describe("CF-05 rendered inspection", () => {
     for (const role of ["reception", "nurse", "doctor", "admin"] as const) {
       await login(browser, baseURL!, role);
     }
+  });
+
+  test("FA-05 rendered route inventory, representative captures and axe checks", async ({ browser, baseURL }) => {
+    const findings: string[] = [];
+    for (const screen of SCREENS) {
+      const folder = path.join(SHOTS, screen.role ?? (screen.name.startsWith("display") ? "display" : "patient"), screen.name);
+      fs.mkdirSync(folder, { recursive: true });
+      const { ctx, page } = await open(browser, baseURL!, screen, 1440, 900);
+      try {
+        const original = new URL(screen.path, baseURL).pathname;
+        if (new URL(page.url()).pathname !== original) findings.push(`${screen.name}: redirected to ${new URL(page.url()).pathname}`);
+        for (const [width, height] of screen.tv ? [[1280, 720], ...ALL_VIEWPORTS] : ALL_VIEWPORTS.filter(([width]) => width !== 3840)) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          const overflow = await overflowX(page);
+          if (overflow) findings.push(`${screen.name} ${width}×${height}: ${overflow}`);
+          if (screen.tv && [1280, 1920, 3840].includes(width) && height !== 800) {
+            const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+            if (scrollHeight > height) findings.push(`${screen.name} ${width}×${height}: scroll height ${scrollHeight}`);
+          }
+          if (width === 390 || width === 768 || width === 1440 || (screen.tv && [1280, 1920, 3840].includes(width))) {
+            await page.screenshot({ path: path.join(folder, `${width}x${height}.png`), fullPage: !screen.tv });
+          }
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        for (const violation of await axeAA(page)) findings.push(`${screen.name}: ${violation}`);
+        if (screen.name === "nurse") {
+          await page.setViewportSize({ width: 390, height: 844 });
+          const toggle = page.getByRole("button", { name: "Open navigation" });
+          await toggle.focus();
+          await page.keyboard.press("Enter");
+          await expect(page.getByRole("navigation", { name: "Nursing" })).toBeVisible();
+          await page.screenshot({ path: path.join(folder, "drawer-390x844.png") });
+          await page.keyboard.press("Escape");
+          await expect(toggle).toBeFocused();
+        }
+        if (["admin-capacity", "admin-schedules", "nurse-assessment", "patient-book"].includes(screen.name)) {
+          await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+          const overflow = await overflowX(page);
+          if (overflow) findings.push(`${screen.name} at 200% text: ${overflow}`);
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+    fs.writeFileSync(path.join(SHOTS, "rendered-findings.json"), JSON.stringify(findings, null, 2));
+    expect(findings).toEqual([]);
   });
 
   for (const screen of SCREENS) {
