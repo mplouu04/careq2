@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
 
 /** Patient-only public nav. Staff login stays on /login, not here. */
 const NAV_LINKS = [
@@ -23,6 +22,7 @@ function isNavActive(href: string, pathname: string): boolean {
 
 export function PublicHeader() {
   const pathname = usePathname();
+  const links = pathname === "/" ? NAV_LINKS.filter(({ href }) => href !== "/patient/here") : NAV_LINKS;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +59,7 @@ export function PublicHeader() {
             CAREQ
           </Link>
           <nav className="hidden items-center gap-md md:flex xl:gap-lg" aria-label="Main">
-            {NAV_LINKS.map(({ href, label }) => {
+            {links.map(({ href, label }) => {
               const active = isNavActive(href, pathname);
               return (
                 <Link
@@ -73,12 +73,6 @@ export function PublicHeader() {
               );
             })}
           </nav>
-        </div>
-
-        <div className="hidden shrink-0 sm:block">
-          <Link href="/patient/here" className={buttonVariants()}>
-            I&apos;m here
-          </Link>
         </div>
 
         <button
@@ -101,7 +95,7 @@ export function PublicHeader() {
           className="flex flex-col border-t border-border bg-card md:hidden"
           aria-label="Mobile"
         >
-          {NAV_LINKS.map(({ href, label }) => {
+          {links.map(({ href, label }) => {
             const active = isNavActive(href, pathname);
             return (
               <Link

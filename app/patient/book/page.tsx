@@ -1,10 +1,10 @@
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 import { Suspense } from "react";
 import { CareqCard, LoadingState, PageHeader } from "@/components/careq";
 import { PatientBookingFlow } from "@/components/patient/PatientBookingFlow";
 
 export default async function PatientBookPage() {
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
   return (
     <>
       <PageHeader

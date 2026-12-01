@@ -52,7 +52,14 @@ export function SchedulesModule() {
       const res = await fetch("/api/admin/schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hours }),
+        body: JSON.stringify({
+          hours: hours.filter((day) => day.is_closed || day.opens_local || day.closes_local)
+            .map((day) => day.is_closed ? {
+              ...day,
+              opens_local: day.opens_local || "00:00",
+              closes_local: day.closes_local || "00:00",
+            } : day),
+        }),
       });
       const body = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Save failed");
@@ -93,6 +100,7 @@ export function SchedulesModule() {
                     id={`open-${h.weekday}`}
                     type="time"
                     value={h.opens_local}
+                    required={!h.is_closed && !!h.closes_local}
                     disabled={h.is_closed || busy}
                     onChange={(e) => updateHour(h.weekday, { opens_local: e.target.value })}
                     className="flex h-10 w-full rounded-md border border-input bg-card px-3 text-body-sm"
@@ -104,6 +112,7 @@ export function SchedulesModule() {
                     id={`close-${h.weekday}`}
                     type="time"
                     value={h.closes_local}
+                    required={!h.is_closed && !!h.opens_local}
                     disabled={h.is_closed || busy}
                     onChange={(e) => updateHour(h.weekday, { closes_local: e.target.value })}
                     className="flex h-10 w-full rounded-md border border-input bg-card px-3 text-body-sm"
@@ -139,7 +148,7 @@ export function SchedulesModule() {
               <li key={a.id} className="py-3 text-body-sm">
                 <p className="font-medium text-foreground">{a.doctorName}</p>
                 <p className="text-muted-foreground">
-                  {new Date(a.startsAt).toLocaleString()} – {new Date(a.endsAt).toLocaleString()}
+                  {new Date(a.startsAt).toLocaleString()} to {new Date(a.endsAt).toLocaleString()}
                   {a.serviceName ? ` · ${a.serviceName}` : ""}
                   {a.roomName ? ` · ${a.roomName}` : ""}
                   {a.isActive ? "" : " · inactive"}

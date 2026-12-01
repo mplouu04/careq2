@@ -1,3 +1,4 @@
+import { CLINIC_TIMEZONE, clinicLocalParts, getClinicOperatingHours, isWithinClinicHours } from "@/lib/clinic-hours";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export type PublicSlot = {
@@ -15,62 +16,23 @@ export type PublicDateSummary = {
   hasAvailability: boolean;
 };
 
-function localParts(iso: string, tz: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(iso));
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  const weekdayMap: Record<string, number> = {
-    Sun: 0,
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-  };
-  return {
-    date: `${get("year")}-${get("month")}-${get("day")}`,
-    weekday: weekdayMap[get("weekday")] ?? 0,
-    time: `${get("hour")}:${get("minute")}`,
-  };
-}
-
-function withinHours(
-  time: string,
-  hours: { opens_local: string; closes_local: string; is_closed: boolean } | undefined
-) {
-  if (!hours || hours.is_closed) return false;
-  const t = time.length === 5 ? `${time}:00` : time;
-  const open = hours.opens_local.length === 5 ? `${hours.opens_local}:00` : hours.opens_local;
-  const close = hours.closes_local.length === 5 ? `${hours.closes_local}:00` : hours.closes_local;
-  return t >= open && t < close;
-}
-
 /** Public availability — no private staff or patient fields. */
 export async function listAvailableDates(serviceCode?: string): Promise<PublicDateSummary[]> {
   const service = createServiceClient();
-  const [{ data: settings }, { data: hoursRows }] = await Promise.all([
+  const [{ data: settings }, hoursRows] = await Promise.all([
     service
       .from("clinic_booking_settings")
       .select("timezone, min_lead_minutes, max_advance_days")
       .eq("id", 1)
       .maybeSingle(),
-    service.from("clinic_operating_hours").select("weekday, opens_local, closes_local, is_closed"),
+    getClinicOperatingHours(),
   ]);
 
-  const tz = settings?.timezone ?? "Asia/Manila";
+  const tz = settings?.timezone ?? CLINIC_TIMEZONE;
   const lead = settings?.min_lead_minutes ?? 30;
   const maxDays = settings?.max_advance_days ?? 30;
   const minStart = new Date(Date.now() + lead * 60_000).toISOString();
-  const hoursByDay = new Map((hoursRows ?? []).map((h) => [h.weekday, h]));
+  const hoursByDay = new Map(hoursRows.map((h) => [h.weekday, h]));
 
   let q = service
     .from("clinic_capacity_slots")
@@ -83,13 +45,13 @@ export async function listAvailableDates(serviceCode?: string): Promise<PublicDa
 
   const { data } = await q.limit(500);
   const byDate = new Map<string, boolean>();
-  const todayLocal = localParts(new Date().toISOString(), tz).date;
+  const todayLocal = clinicLocalParts(new Date(), tz).date;
 
   for (const row of data ?? []) {
     const remaining = row.capacity_total - row.capacity_reserved;
     if (remaining <= 0) continue;
-    const local = localParts(row.slot_starts_at, tz);
-    if (!withinHours(local.time, hoursByDay.get(local.weekday))) continue;
+    const local = clinicLocalParts(new Date(row.slot_starts_at), tz);
+    if (!isWithinClinicHours(local.time, hoursByDay.get(local.weekday))) continue;
     const maxDate = new Date(`${todayLocal}T00:00:00Z`);
     maxDate.setUTCDate(maxDate.getUTCDate() + maxDays);
     if (local.date > maxDate.toISOString().slice(0, 10)) continue;
@@ -106,14 +68,14 @@ export async function listAvailableSlots(params: {
   serviceCode?: string;
 }): Promise<PublicSlot[]> {
   const service = createServiceClient();
-  const [{ data: settings }, { data: hoursRows }] = await Promise.all([
+  const [{ data: settings }, hoursRows] = await Promise.all([
     service.from("clinic_booking_settings").select("timezone, min_lead_minutes").eq("id", 1).maybeSingle(),
-    service.from("clinic_operating_hours").select("weekday, opens_local, closes_local, is_closed"),
+    getClinicOperatingHours(),
   ]);
-  const tz = settings?.timezone ?? "Asia/Manila";
+  const tz = settings?.timezone ?? CLINIC_TIMEZONE;
   const lead = settings?.min_lead_minutes ?? 30;
   const minStart = new Date(Date.now() + lead * 60_000).toISOString();
-  const hoursByDay = new Map((hoursRows ?? []).map((h) => [h.weekday, h]));
+  const hoursByDay = new Map(hoursRows.map((h) => [h.weekday, h]));
 
   const { data } = await service
     .from("clinic_capacity_slots")
@@ -134,9 +96,9 @@ export async function listAvailableSlots(params: {
       is_active: boolean;
     };
     if (params.serviceCode && svc.code !== params.serviceCode) continue;
-    const local = localParts(row.slot_starts_at, tz);
+    const local = clinicLocalParts(new Date(row.slot_starts_at), tz);
     if (local.date !== params.date) continue;
-    if (!withinHours(local.time, hoursByDay.get(local.weekday))) continue;
+    if (!isWithinClinicHours(local.time, hoursByDay.get(local.weekday))) continue;
     const remaining = row.capacity_total - row.capacity_reserved;
     if (remaining <= 0) continue;
     slots.push({

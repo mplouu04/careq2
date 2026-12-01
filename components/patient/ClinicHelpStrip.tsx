@@ -1,20 +1,12 @@
-import Link from "next/link";
-import { Phone, Clock } from "lucide-react";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
-import { cn } from "@/lib/utils";
+import { Phone } from "lucide-react";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 
-type ClinicHelpStripProps = {
-  className?: string;
-  compact?: boolean;
-};
-
-/** Front-desk help: phone, hours, how it works without a website. */
-export async function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripProps) {
-  const clinic = await getClinicPublicInfo();
+export async function ClinicHelpStrip() {
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <aside
-      className={cn("rounded-lg bg-muted", compact ? "p-4" : "p-5", className)}
+      className="rounded-lg bg-muted p-4 md:p-5"
       aria-labelledby="help-heading"
     >
       <h2 id="help-heading" className="text-title-md text-foreground">
@@ -35,27 +27,7 @@ export async function ClinicHelpStrip({ className, compact = false }: ClinicHelp
             </a>
           </li>
         ) : null}
-        <li className="flex items-start gap-2">
-          <Clock className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="text-muted-foreground">{clinic.hoursLabel}</span>
-        </li>
       </ul>
-      {!compact && (
-        <ol className="mt-3 list-inside list-decimal space-y-1 text-body-sm text-muted-foreground">
-          <li>Book a time online, or ask reception to book for you.</li>
-          <li>When you arrive, tell reception you are here.</li>
-          <li>Your queue number is issued after staff confirm arrival.</li>
-        </ol>
-      )}
-      <p className="pt-3 text-body-sm text-muted-foreground">
-        <Link href="/privacy" className="text-primary underline underline-offset-4">
-          Privacy
-        </Link>
-        {" · "}
-        <Link href="/terms" className="text-primary underline underline-offset-4">
-          Terms
-        </Link>
-      </p>
     </aside>
   );
 }

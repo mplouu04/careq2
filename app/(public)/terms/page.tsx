@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPageShell } from "@/components/legal/LegalPageShell";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 
 export const metadata: Metadata = {
   title: "Terms of Use | CAREQ",
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TermsPage() {
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <LegalPageShell title="Terms of Use" updated="8 September 2026">

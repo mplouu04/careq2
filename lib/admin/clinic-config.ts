@@ -177,9 +177,9 @@ export async function listOperatingHours() {
     return {
       weekday,
       day_name,
-      opens_local: row?.opens_local?.slice(0, 5) ?? "09:00",
-      closes_local: row?.closes_local?.slice(0, 5) ?? "17:00",
-      is_closed: row?.is_closed ?? weekday === 0,
+      opens_local: row?.opens_local?.slice(0, 5) ?? "",
+      closes_local: row?.closes_local?.slice(0, 5) ?? "",
+      is_closed: row?.is_closed ?? false,
     };
   });
 }

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 
 export async function PublicFooter() {
   const year = new Date().getFullYear();
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <footer className="w-full py-6 px-margin-mobile md:px-margin-desktop border-t border-border bg-card">
@@ -17,10 +17,7 @@ export async function PublicFooter() {
             {clinic.address ? (
               <p className="text-body-sm text-on-surface-variant">{clinic.address}</p>
             ) : null}
-            <p className="text-body-sm text-on-surface-variant">
-              {clinic.hoursLabel}
-              {clinic.phone ? ` · ${clinic.phone}` : ""}
-            </p>
+            {clinic.phone && <p className="text-body-sm text-on-surface-variant">{clinic.phone}</p>}
             {clinic.email && <a className="text-body-sm text-primary hover:underline" href={`mailto:${clinic.email}`}>{clinic.email}</a>}
             {clinic.privacyEmail ? (
               <p className="text-body-sm text-on-surface-variant">
@@ -49,12 +46,6 @@ export async function PublicFooter() {
               className="text-body-sm text-on-surface-variant hover:text-primary transition-colors"
             >
               Track my line
-            </Link>
-            <Link
-              href="/patient/here"
-              className="text-body-sm text-on-surface-variant hover:text-primary transition-colors"
-            >
-              I&apos;m here
             </Link>
             <Link
               href="/patient/visits"

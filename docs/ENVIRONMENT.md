@@ -67,7 +67,7 @@ Wire an external uptime monitor (Better Stack, Checkly, UptimeRobot) to `GET /ap
 ## Security
 
 - **Disable Supabase Auth public signups** in the Supabase dashboard (Authentication → Providers → Email). Staff are created only via the admin API with service-role `app_metadata`.
-- Execute migration `015_audit_remediation.sql` so the staff trigger reads `app_metadata.staff_role`, not user-editable `user_metadata`.
+- The active schema resolves staff roles from active `staff_profiles` rows linked to Supabase Auth user IDs. Follow the active migration chain in `supabase/MIGRATIONS.md`.
 
 Both cron routes require `Authorization: Bearer $CRON_SECRET`. Set `CRON_SECRET` in Vercel for **Production** (and Preview if you test crons there).
 

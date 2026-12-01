@@ -1,5 +1,7 @@
 # CAREQ Manual Smoke Checklist
 
+> **Historical record.** The checks below ran against the legacy schema. Use the current [local setup and validation instructions](../README.md) for the active CF-03 migration chain.
+
 **Purpose:** Full end-to-end verification that the new Next.js system matches the legacy CAREQ PHP system behavior. All items must pass before migration is declared complete.
 
 **Environment:** Clean Supabase project seeded with `002_seed.sql`. At least 1 admin, 1 doctor, and 1 room configured.

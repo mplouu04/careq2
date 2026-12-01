@@ -1,5 +1,7 @@
 # CAREQ Migration Parity Log
 
+> **Historical record.** The checks below ran against the legacy schema. Use the current [local setup and validation instructions](../README.md) for the active CF-03 migration chain.
+
 Migration from legacy **PQMS** (PHP + MySQL) to the Next.js rebuild (PostgreSQL / Supabase).
 
 ---

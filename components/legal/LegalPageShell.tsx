@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 
 export async function LegalPageShell({
   title,
@@ -10,7 +10,7 @@ export async function LegalPageShell({
   updated: string;
   children: React.ReactNode;
 }) {
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <article className="max-w-3xl mx-auto px-margin-mobile md:px-margin-desktop py-xl">

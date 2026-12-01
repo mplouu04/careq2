@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/legal/LegalPageShell";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 
 export const metadata: Metadata = {
   title: "Privacy Notice | CAREQ",
@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PrivacyPage() {
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <LegalPageShell title="Privacy Notice" updated="8 September 2026">
@@ -42,15 +42,11 @@ export default async function PrivacyPage() {
           {clinic.privacyEmail ? (
             <a href={`mailto:${clinic.privacyEmail}`}>{clinic.privacyEmail}</a>
           ) : (
-            <>
-              Contact the clinic front desk, or configure{" "}
-              <code className="text-on-surface">CLINIC_PRIVACY_EMAIL</code>.
-            </>
+            "Contact the clinic front desk."
           )}
         </li>
         <li>
-          <strong className="text-on-surface">Hours:</strong> {clinic.hoursLabel} (clinic timezone
-          Asia/Manila unless configured otherwise)
+          <a href="/#clinic-hours-heading">Clinic hours</a>
         </li>
       </ul>
 

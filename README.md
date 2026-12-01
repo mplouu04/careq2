@@ -5,45 +5,18 @@ Modern rebuild of the Patient Queue Management System using **Next.js 14**, **Su
 ## Features
 
 - Patient check-in (walk-in & appointment)
-- Live queue TV board (`/queue`) with Supabase Realtime
-- Queue status tracking (`/status`)
+- Live queue TV board (`/queue`) with bounded polling
+- Patient queue tracking (`/patient/track`)
 - Appointment booking & patient portal
-- Staff dashboard (call next, skip, done, analytics)
-- Admin panel (staff, types, displays, appointments)
+- Role-specific reception, nursing, and doctor workspaces
+- Admin workspace for clinic settings, staff, services, schedules, rooms, and display settings
 
 
 ### 1. Supabase
 
-SQL migrations in order (see [`supabase/MIGRATIONS.md`](supabase/MIGRATIONS.md)):
-   - `supabase/migrations/001_schema.sql`
-   - `supabase/migrations/002_seed.sql`
-   - `supabase/migrations/003_booking_and_queue.sql`
-   - `supabase/migrations/003_fix_staff_user_trigger.sql`
-   - `supabase/migrations/003_improvements.sql`
-   - `supabase/migrations/004_atomic_counters.sql`
-   - `supabase/migrations/005_rate_limit_rpc.sql`
-   - `supabase/migrations/006_checkin_transaction.sql`
-   - `supabase/migrations/007_indexes_and_reminders.sql`
-   - `supabase/migrations/008_patient_sessions.sql`
-   - `supabase/migrations/009_patients_public_id.sql`
-   - `supabase/migrations/010_unique_phone_normalized.sql`
-   - `supabase/migrations/011_backfill_phone_normalized.sql`
-   - `supabase/migrations/012_checkins_realtime.sql`
-   - `supabase/migrations/013_queue_replica_identity.sql`
-   - `supabase/migrations/014_queue_perf_indexes.sql`
-   - `supabase/migrations/015_audit_remediation.sql`
-   - `supabase/migrations/016_staff_realtime.sql`
-   - `supabase/migrations/017_queue_metrics_rpc.sql`
-   - `supabase/migrations/018_queue_clinic_date.sql`
-3. Enable **Realtime** on the `queue` and `checkins` tables (done by migrations)
-4. Create admin user in **Authentication → Users**:
-   - Email: use a unique admin email for your environment.
-   - Password: use a strong generated password (do not use predictable defaults).
-   - Set **`app_metadata`** (not user_metadata) via Supabase dashboard or service-role API:
-     ```json
-     { "staff_role": "admin", "staff_first_name": "Admin", "staff_last_name": "User" }
-     ```
-   - The `handle_new_staff_user()` trigger (migration 015) reads `app_metadata` and inserts into `staff`.
+Use the local `careq_clean` Supabase project and the active chain in [supabase/MIGRATIONS.md](supabase/MIGRATIONS.md). Migrations archived under `supabase/migrations_archive/` describe earlier schemas.
+
+Start the local stack with `supabase start`. For an existing local stack, apply pending migrations with `supabase migration up --local`. Provision fictional local staff with `npm run db:provision-staff` after setting `STAFF_LOCAL_PASSWORD` in `.env.local.staff`. Current staff roles come from `staff_profiles`.
 
 ### 2. Environment
 
@@ -71,23 +44,20 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
-## Deploy (Vercel)
+## Validation
 
-1. Push to GitHub
-2. Import repo in [Vercel](https://vercel.com)
-3. Add environment variables from `.env.local.example` (see [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md))
-4. Cron jobs: daily appointment reminders (8 AM UTC), weekly log retention purge (Sun 3 AM UTC)
+Run `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build`. Playwright uses the local server and fictional Supabase fixtures.
 
 ## Routes
 
 | Route | Description |
 |-------|-------------|
 | `/` | Public landing |
-| `/visit` | Check-in flow entry |
+| `/patient/here` | Arrival flow |
 | `/queue` | TV queue board (fullscreen) |
 | `/login` | Staff login |
-| `/dashboard` | Staff queue control |
-| `/admin` | Admin panel |
+| `/dashboard` | Role-specific staff workspace |
+| `/admin` | Admin workspace |
 
 ## Tech Stack
 

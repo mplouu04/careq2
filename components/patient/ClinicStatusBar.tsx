@@ -1,43 +1,27 @@
-"use client";
+import { getClinicOperatingHours, summarizeClinicHours } from "@/lib/clinic-hours";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-import { clinicHoursLabel, isClinicOpenNow } from "@/lib/clinic-hours";
-import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
-import type { PublicDisplayPayload } from "@/lib/visits/public-display";
-
-/** Compact clinic presence strip. No wait-time estimates (CF-04E). */
-export function ClinicStatusBar({ className }: { className?: string }) {
-  const open = isClinicOpenNow();
-  const { data, connection } = useBoundedPoll<PublicDisplayPayload & { fields?: string[] }>(
-    "/api/queue/public",
-    { intervalMs: 15_000, pauseWhenHidden: true }
-  );
-
-  if (!data && connection === "connecting") {
-    return (
-      <div role="status" aria-busy="true" aria-label="Loading clinic status" className={className}>
-        <Skeleton className="h-16 w-full rounded-lg" />
-      </div>
-    );
-  }
-
-  const waiting = data?.waiting?.length ?? 0;
-  const called = data?.called?.length ?? 0;
-  const items = [
-    { label: open ? "Open now" : "Closed", value: clinicHoursLabel() },
-    { label: "Waiting", value: String(waiting) },
-    { label: "Called", value: String(called) },
-  ];
+export async function ClinicStatusBar() {
+  const { status, groups } = summarizeClinicHours(await getClinicOperatingHours().catch(() => []));
 
   return (
-    <dl className={cn("careq-card grid grid-cols-3 divide-x divide-border", className)}>
-      {items.map((item) => (
-        <div key={item.label} className="min-w-0 px-3 py-3 md:px-4">
-          <dt className="text-body-sm text-muted-foreground">{item.label}</dt>
-          <dd className="truncate text-title-md text-foreground tabular-nums">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <section aria-labelledby="clinic-hours-heading" className="careq-card space-y-3 p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="clinic-hours-heading" className="text-title-md text-foreground">Clinic hours</h2>
+        <p className={status === "Open now" ? "text-body-sm font-semibold text-success" : "text-body-sm text-muted-foreground"}>
+          {status}
+        </p>
+      </div>
+      {groups.length ? (
+        <dl className="divide-y divide-border text-body-md">
+          {groups.map(({ days, hours }) => (
+            <div key={hours} className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <dt className="font-medium text-foreground">{days}</dt>
+              <dd className="text-muted-foreground">{hours}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : <p className="text-body-sm text-muted-foreground">Contact reception for clinic hours.</p>}
+      <p className="text-body-sm text-muted-foreground">Philippine time (Asia/Manila)</p>
+    </section>
   );
 }

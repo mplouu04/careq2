@@ -73,16 +73,18 @@ Tailwind defaults (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Containers: `max-w
 | Empty, loading, error | `EmptyState`, `LoadingState` (`role=status`), `ErrorState` (`role=alert`); list skeletons in `careq/skeletons` |
 | Notification | inline `Alert` (`info`, `success`, `warning`, `destructive`; only destructive is `role=alert`); transient `toast` from sonner |
 | Page header | `PageHeader` (one h1, optional back link) |
-| Navigation | `PublicHeader`, `StaffHeader` (role chip, `aria-current`), patient layout header |
+| Navigation | `PublicHeader`, shared `WorkspaceShell` (role-specific navigation, `aria-current`), patient layout header |
 | Container | `CareqPage` (public), layouts for `/patient`, `/dashboard`, `/admin` |
 
-`components/admin/admin-ui.tsx` is a compatibility layer over the same tokens and `buttonVariants`; CF-08 moves its consumers to `components/ui` and deletes it.
+Admin modules use the shared primitives in `components/ui` and `components/careq`.
 
 ## Role layouts
 
+- Patient homepage: show configured clinic hours in Philippine time, a four-action task list, and one front-desk help section.
+
 - Patient (`app/patient/layout.tsx`): skip link, wordmark only, one task per screen, 48px controls. Canonical routes: `/patient/book`, `/patient/verify`, `/patient/here`, `/patient/track`, `/patient/visits`. Public hub at `/` lists the four tasks; staff login is not in patient nav.
-- Staff (`app/dashboard`): `StaffHeader` with role chip; desk roles see arrival beside the queue on `lg`; queue is a dense table with one primary action (Call next).
-- Admin (`app/admin`): same header; configuration separate from clinical work; legacy panel labelled as legacy until CF-08.
+- Staff (`app/dashboard`): `WorkspaceShell` with role-specific navigation for reception, nursing, and consultation.
+- Admin (`app/admin`): `WorkspaceShell` with dedicated clinic configuration modules.
 - Display (`/queue`): light landscape board, newest call pinned, four additional calls per rotating page, and an eight-ticket waiting preview. Show ticket codes and active room names only. The rotation can be paused.
 
 ## Accessibility floor (WCAG 2.2 AA)

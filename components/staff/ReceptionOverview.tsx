@@ -46,8 +46,7 @@ export function ReceptionOverview({ firstName }: { firstName: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-label-md text-muted-foreground">Reception desk</p>
-        <h1 className="mt-1 text-headline-lg text-foreground">Good to see you, {firstName}</h1>
+        <h1 className="text-headline-lg text-foreground">Good to see you, {firstName}</h1>
       </div>
       <ul className="grid gap-4 sm:grid-cols-2">
         {tiles.map((t) => (

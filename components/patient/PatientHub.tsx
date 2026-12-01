@@ -2,11 +2,11 @@ import { ClinicStatusBar } from "@/components/patient/ClinicStatusBar";
 import { ClinicHelpStrip } from "@/components/patient/ClinicHelpStrip";
 import { PatientTaskNav } from "@/components/patient/PatientTaskNav";
 import { CareqPage } from "@/components/careq";
-import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
 import Image from "next/image";
 
 export async function PatientHub() {
-  const clinic = await getClinicPublicInfo();
+  const clinic = await getClinicPublicInfoForRender();
 
   return (
     <CareqPage narrow className="space-y-6 py-6 md:py-10">
@@ -19,11 +19,6 @@ export async function PatientHub() {
       <ClinicStatusBar />
 
       <PatientTaskNav />
-
-      <p className="text-body-md text-muted-foreground">
-        No website needed for care. Reception can book, check you in, and give you a ticket in
-        person.
-      </p>
 
       <ClinicHelpStrip />
     </CareqPage>

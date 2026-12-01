@@ -1,6 +1,4 @@
 import { getEnvSafe } from "@/lib/env";
-import { clinicHoursLabel } from "@/lib/clinic-hours";
-import { cache } from "react";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export async function getClinicBranding() {
@@ -25,11 +23,10 @@ export type ClinicPublicInfo = {
   address: string | null;
   phone: string | null;
   privacyEmail: string | null;
-  hoursLabel: string;
   appUrl: string | null;
 };
 
-export const getClinicPublicInfo = cache(async (): Promise<ClinicPublicInfo> => {
+export async function getClinicPublicInfo(): Promise<ClinicPublicInfo> {
   const env = getEnvSafe();
   const branding = await getClinicBranding().catch(() => null);
   return {
@@ -39,7 +36,6 @@ export const getClinicPublicInfo = cache(async (): Promise<ClinicPublicInfo> => 
     email: branding?.email ?? null,
     logoPath: branding?.logoPath ?? null,
     privacyEmail: env?.CLINIC_PRIVACY_EMAIL?.trim() || null,
-    hoursLabel: clinicHoursLabel(),
     appUrl: env?.NEXT_PUBLIC_APP_URL?.trim() || null,
   };
-});
+}
