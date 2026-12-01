@@ -37,7 +37,7 @@ Validated at server startup via [`lib/env.ts`](../lib/env.ts) (Zod). Invalid con
 | Variable | Purpose |
 |----------|---------|
 | `NEXT_PUBLIC_SENTRY_DSN` | Error tracking (Sentry) |
-| `RESEND_API_KEY` | Appointment reminders + email verification codes (free tier shared daily/monthly caps) |
+| `RESEND_API_KEY` | Patient email verification codes |
 | `RESEND_FROM_EMAIL` | Verified sender (must pair with `RESEND_API_KEY`) |
 | `EMAIL_CODE_PEPPER` | Optional secret for hashing email verification codes (falls back to `CRON_SECRET` / service role key) |
 | `CLINIC_NAME` | Clinic display name (emails, Privacy Notice, footer) |
@@ -45,15 +45,11 @@ Validated at server startup via [`lib/env.ts`](../lib/env.ts) (Zod). Invalid con
 | `CLINIC_PHONE` | Public phone (Privacy Notice / footer) |
 | `CLINIC_PRIVACY_EMAIL` | Privacy / DPO contact email |
 
-## Cron jobs
+## Background notifications
 
-Configured in [`vercel.json`](../vercel.json):
-
-| Schedule | Route | Purpose |
-|----------|-------|---------|
-| `0 22 * * *` (06:00 PH) | `/api/cron/reminders` | Tomorrow appointment email reminders |
-
-A GitHub Actions backup cron (`.github/workflows/cron-backup.yml`) can call `/api/cron/reminders` if Vercel cron fails. Set repo secrets `APP_URL` and `CRON_SECRET`.
+Appointment reminder execution is disabled. The previous job queried archived tables.
+Clinic approval of timing, eligible statuses, and retry expectations is required before replacement.
+Web Push is disabled. Patient tracking and paired display polling remain available.
 
 ## Access configuration
 
@@ -82,7 +78,7 @@ Wire an external uptime monitor (Better Stack, Checkly, UptimeRobot) to `GET /ap
 - **Disable Supabase Auth public signups** in the Supabase dashboard (Authentication → Providers → Email). Staff are created only via the admin API with service-role `app_metadata`.
 - The active schema resolves staff roles from active `staff_profiles` rows linked to Supabase Auth user IDs. Follow the active migration chain in `supabase/MIGRATIONS.md`.
 
-Both cron routes require `Authorization: Bearer $CRON_SECRET`. Set `CRON_SECRET` in Vercel for **Production** (and Preview if you test crons there).
+The operations health detail endpoint requires `Authorization: Bearer $CRON_SECRET`.
 
 ## Secret rotation (quarterly recommended)
 
@@ -90,10 +86,10 @@ Both cron routes require `Authorization: Bearer $CRON_SECRET`. Set `CRON_SECRET`
 2. **SUPABASE_SERVICE_ROLE_KEY** — rotate in Supabase Dashboard → Settings → API → service role key. Update Vercel env vars for all environments, redeploy each.
 3. **RESEND_API_KEY** — rotate in Resend dashboard; update Vercel production env.
 
-After rotation, verify `/api/health` returns `healthy` and trigger a manual cron test:
+After rotation, verify the authenticated operations health checks:
 
 ```bash
-curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.vercel.app/api/cron/reminders
+curl -H "Authorization: Bearer $CRON_SECRET" 'https://your-app.vercel.app/api/health?detail=1'
 ```
 
 ## Vercel env scoping

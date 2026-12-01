@@ -22,8 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 /**
- * Mirrors call_next_waiting_ticket: every waiting ticket of the clinic day, by sequence_no.
- * Call-next does not filter by doctor, so neither does this count.
+ * Counts earlier waiting tickets in today's clinic queue. Staff eligibility can change call order.
  */
 export async function countPatientsAhead(params: {
   clinicDay: string;
@@ -49,7 +48,6 @@ export async function getPatientTrackPayload(
     .from("visits")
     .select("id")
     .eq("patient_id", patientId)
-    .in("status", ["arrived", "queued", "called", "in_service", "completed"])
     .order("arrived_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -59,34 +57,31 @@ export async function getPatientTrackPayload(
     .from("queue_tickets")
     .select(
       `id, ticket_code, status, sequence_no, clinic_day, called_at, current_room_id,
-       visits!inner(patient_id, status, clinic_services(name))`
+       visits!inner(patient_id, status)`
     )
     .eq("visit_id", visitRow.id)
     .maybeSingle();
 
   if (!row) return null;
 
-  const visitInfo = row.visits as unknown as {
-    patient_id: string;
-    status: string;
-    clinic_services: { name: string } | null;
-  };
+  const visitInfo = row.visits;
 
   if (visitInfo.patient_id !== patientId) return null;
   // Tracking is a same-day surface; older visits are history, not queue state.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
   if (row.clinic_day !== today) return null;
 
-  const { data: room } = row.current_room_id
+  const hasCurrentDestination = ["called", "with_nurse", "with_doctor"].includes(row.status);
+  const { data: room } = row.current_room_id && hasCurrentDestination
     ? await service
         .from("rooms")
         .select("display_name")
         .eq("id", row.current_room_id)
+        .eq("is_active", true)
         .maybeSingle()
     : { data: null };
 
-  const destination =
-    room?.display_name ?? visitInfo.clinic_services?.name ?? null;
+  const destination = room?.display_name ?? null;
 
   const completed = row.status === "completed" || visitInfo.status === "completed";
   const showAhead = row.status === "waiting";

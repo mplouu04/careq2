@@ -131,9 +131,13 @@ describe("CF-04E tracking and display", () => {
     });
     expect(call.error).toBeNull();
     expect((await findTicket())?.destination).toBe(roomName);
+    expect(await getPatientTrackPayload(patientId)).toMatchObject({
+      ticketCode: arrival.ticketCode, destination: roomName, patientsAhead: null,
+    });
     const deactivate = await client.from("rooms").update({ is_active: false }).eq("id", room.id);
     expect(deactivate.error).toBeNull();
     expect((await findTicket())?.destination).toBeNull();
+    expect(await getPatientTrackPayload(patientId)).toMatchObject({ destination: null });
     const retire = await client.rpc("transition_queue_ticket", {
       p_ticket_id: arrival.ticketId,
       p_expected_status: "called",
@@ -142,6 +146,9 @@ describe("CF-04E tracking and display", () => {
     });
     expect(retire.error).toBeNull();
     expect(await findTicket()).toBeUndefined();
+    expect(await getPatientTrackPayload(patientId)).toMatchObject({
+      ticketCode: arrival.ticketCode, statusLabel: "Marked as missed", destination: null,
+    });
   });
 
   it("public display view is limited to today's active tickets (static)", () => {

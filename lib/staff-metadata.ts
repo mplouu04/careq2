@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createServiceClient } from "@/lib/supabase/service";
 import type { StaffRole } from "@/lib/constants";
 
 export async function syncStaffMetadata(params: {
@@ -8,7 +8,7 @@ export async function syncStaffMetadata(params: {
   role: StaffRole;
   isActive: boolean;
 }) {
-  const supabase = createAdminClient();
+  const supabase = createServiceClient();
   await supabase.auth.admin.updateUserById(params.userId, {
     app_metadata: {
       staff_role: params.role,

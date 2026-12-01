@@ -33,7 +33,7 @@ const headers = {
 };
 
 function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Manila" });
 }
 
 function formatDate(ymd: string) {
@@ -212,6 +212,7 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
                 ? ` · ${new Date(confirmation.startsAt).toLocaleString([], {
                     dateStyle: "medium",
                     timeStyle: "short",
+                    timeZone: "Asia/Manila",
                   })}`
                 : ""}
             </span>

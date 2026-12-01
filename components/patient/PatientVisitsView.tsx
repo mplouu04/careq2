@@ -207,6 +207,7 @@ export function PatientVisitsView() {
                     ? new Date(a.startsAt).toLocaleString([], {
                         dateStyle: "medium",
                         timeStyle: "short",
+                        timeZone: "Asia/Manila",
                       })
                     : "Time pending"}
                 </p>
@@ -312,6 +313,7 @@ export function PatientVisitsView() {
                     {new Date(s.startsAt).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
+                      timeZone: "Asia/Manila",
                     })}
                   </option>
                 ))}

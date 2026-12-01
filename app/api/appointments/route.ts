@@ -226,6 +226,10 @@ export async function POST(request: Request) {
     return jsonWithCors(request, { error: "Unauthorized" }, { status: 401 });
   }
 
+  if (parsed.data.preferredDoctorStaffId
+    && parsed.data.preferredDoctorStaffId !== parsed.data.followUpFromDoctorStaffId) {
+    return jsonWithCors(request, { error: "Doctor preference is available for previous-doctor follow-up." }, { status: 400 });
+  }
   const result = await bookAppointment({
     patientId: session.patient.id,
     slotId: parsed.data.slotId,

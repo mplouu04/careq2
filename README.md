@@ -24,7 +24,7 @@ Copy `.env.local.example` to `.env.local` and fill in values. See [`docs/ENVIRON
 
 - Required vs optional variables (validated at startup via Zod in `lib/env.ts`)
 - Separate Supabase projects for dev / staging / production
-- Cron jobs (reminders + retention purge) and secret rotation
+- Background notification status and secret rotation
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=

@@ -77,7 +77,7 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     kind: "public-rate-limited",
     notes: "GET sanitized public_queue_display; POST legacy-unavailable",
   },
-  "queue/route.ts": { kind: "mixed", notes: "GET ?ref= public ticket code; full list staff-only" },
+  "queue/route.ts": { kind: "public", notes: "legacy lookup retired; staff board delegates to the authorized route" },
   "appointments/route.ts": {
     kind: "public",
     notes: "CF-04C patient/staff booking; CSRF + session gates",
@@ -87,8 +87,8 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     notes: "CF-04C legacy cancel-by-ref unavailable (410)",
   },
   "doctors/route.ts": { kind: "public-rate-limited" },
-  "doctors/availability/route.ts": { kind: "public-rate-limited" },
-  "appointment-types/route.ts": { kind: "mixed", notes: "active types public; ?all=1 staff" },
+  "doctors/availability/route.ts": { kind: "public", notes: "retired availability endpoint" },
+  "appointment-types/route.ts": { kind: "public", notes: "retired appointment types" },
   "rooms/route.ts": { kind: "mixed", notes: "active rooms public; ?all=1 staff" },
   "health/route.ts": { kind: "public-rate-limited" },
   "auth/register/route.ts": { kind: "public", notes: "always 405" },
@@ -103,18 +103,18 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     notes: "clinical roles; actor from session; spoof staffId rejected",
   },
   "push/subscribe/route.ts": {
-    kind: "public-rate-limited",
-    notes: "Web Push subscribe/unsubscribe for queue turn alerts",
+    kind: "public",
+    notes: "Legacy Web Push disabled",
   },
   "email-verify/send/route.ts": {
-    kind: "public-rate-limited",
-    notes: "send email verification code",
+    kind: "public",
+    notes: "retired legacy send, use patient verification",
   },
   "email-verify/confirm/route.ts": {
-    kind: "public-rate-limited",
-    notes: "confirm email verification code",
+    kind: "public",
+    notes: "retired legacy confirm, use patient verification",
   },
-  "queue/analytics/route.ts": { kind: "staff" },
+  "queue/analytics/route.ts": { kind: "public", notes: "retired legacy analytics" },
   "queue/actions/route.ts": {
     kind: "public",
     notes: "CF-04A disabled legacy queue actions (410)",
@@ -169,7 +169,7 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     kind: "staff",
     notes: "CF-09 nurse/doctor only; care assignment enforced in DB functions",
   },
-  "cron/reminders/route.ts": { kind: "cron" },
+  "cron/reminders/route.ts": { kind: "public", notes: "scheduled reminders disabled" },
 };
 
 function listRouteFiles(dir: string, prefix = ""): string[] {
@@ -226,6 +226,16 @@ describe("API route auth inventory", () => {
       const src = readRoute(file);
       expect(src.includes("verifyCronAuth"), `${file} should verify cron auth`).toBe(true);
     }
+  });
+
+  it("retires unsupported notification and public ticket entry points", async () => {
+    const reminder = await import("../app/api/cron/reminders/route");
+    const push = await import("../app/api/push/subscribe/route");
+    const mail = await import("../app/api/email-verify/send/route");
+    expect((await reminder.GET(new Request("http://localhost/api/cron/reminders"))).status).toBe(410);
+    expect((await push.POST(new Request("http://localhost/api/push/subscribe", { method: "POST" }))).status).toBe(410);
+    expect((await mail.POST(new Request("http://localhost/api/email-verify/send", { method: "POST" }))).status).toBe(410);
+    expect(readRoute("queue/route.ts")).toMatch(/unavailableLegacyResponse\("Legacy public ticket lookup"\)/);
   });
 
   it("public-rate-limited routes use withRateLimit, withPatientVerifyRateLimit, or checkRateLimit", () => {

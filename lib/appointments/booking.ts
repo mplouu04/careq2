@@ -15,7 +15,10 @@ export type BookInput = {
 };
 
 function mapRpcError(message: string): { error: string; status: number } {
-  if (message.includes("capacity_unavailable") || message.includes("doctor_capacity")) {
+  if (/doctor_(unavailable|not_scheduled|ineligible|capacity)/.test(message)) {
+    return { error: "That doctor is unavailable for this time. Try another date or turn off the doctor preference for clinic-first booking.", status: 409 };
+  }
+  if (message.includes("capacity_unavailable")) {
     return { error: "That time is fully booked.", status: 409 };
   }
   if (message.includes("patient_overlap")) {
@@ -24,13 +27,10 @@ function mapRpcError(message: string): { error: string; status: number } {
   if (message.includes("appointment_idempotency_conflict")) {
     return { error: "That request was already used for a different booking.", status: 409 };
   }
-  if (message.includes("doctor_unavailable") || message.includes("doctor_not_scheduled")) {
-    return { error: "That doctor is not available for this time.", status: 409 };
-  }
   if (message.includes("follow_up_unavailable")) {
     return { error: "Previous-doctor follow-up is not available yet.", status: 503 };
   }
-  if (message.includes("slot_too_soon") || message.includes("outside_operating")) {
+  if (/slot_too_(soon|far)|outside_operating|service_unavailable/.test(message)) {
     return { error: "That time is not available.", status: 400 };
   }
   return { error: "Unable to complete booking.", status: 400 };

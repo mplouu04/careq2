@@ -28,6 +28,7 @@ Legacy migrations are preserved in Git history and archived at:
 18. `1022_own_appointment_idempotency.sql` - bind booking retries to the original patient and reservation and serialize matching keys
 19. `1023_patient_identity.sql` - permanent patient numbers, transactional duplicate review and verified portal sessions
 20. `1024_display_pairing_and_schedule_audit.sql` - revocable display sessions and atomic schedule auditing
+21. `1025_booking_service_and_horizon.sql` - enforce active services and the booking horizon in clinic time
 
 ## Local fictional fixtures
 

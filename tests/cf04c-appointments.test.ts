@@ -615,4 +615,86 @@ describe("CF-04C appointments (local integration)", () => {
     expect(avail).not.toMatch(/appointment_types|doctor_schedules|checkins/);
     expect(route).toMatch(/getPatientSession|requireStaff/);
   });
+
+  it.skipIf(!run)("honors the previous consulting doctor across schedule, capacity and eligibility changes", async () => {
+    const db = serviceClient();
+    const { data: service, error: serviceError } = await db.from("clinic_services")
+      .select("id").eq("code", "GEN").single();
+    if (serviceError || !service) throw serviceError ?? new Error("Missing fixture service");
+    const { start, end } = manilaMorningIso(15, 10);
+    const slotId = await ensureSlot(db, service.id, 15, 10, 4);
+    const patientId = await createPatient(db, "FollowUp");
+    const otherPatientId = await createPatient(db, "OtherFollowUp");
+    const { data: doctor, error: doctorError } = await db.from("staff_profiles").insert({
+      first_name: "Fictional", last_name: "Follow-up clinician", email: `doctor.${crypto.randomUUID()}@careq.local`,
+      role: "doctor", is_active: true,
+    }).select("id").single();
+    if (doctorError || !doctor) throw doctorError ?? new Error("Missing fixture doctor");
+    const { error: historyError } = await db.from("visits").insert(
+      [patientId, otherPatientId].map((id) => ({
+        patient_id: id, service_id: service.id, status: "completed", consulting_doctor_staff_id: doctor.id,
+      })),
+    );
+    expect(historyError).toBeNull();
+    const reserve = (id: string) => db.rpc("reserve_appointment_capacity", {
+      p_patient_id: id, p_slot_id: slotId, p_service_id: service.id, p_follow_up_from_doctor_staff_id: doctor.id,
+    });
+    expect((await reserve(patientId)).error?.message).toBe("doctor_not_scheduled");
+    const { error: scheduleError } = await db.from("doctor_availability").insert({
+      doctor_staff_id: doctor.id, service_id: service.id, starts_at: start, ends_at: end, capacity_override: 1,
+    });
+    expect(scheduleError).toBeNull();
+    const accepted = await reserve(patientId);
+    expect(accepted.error).toBeNull();
+    const { data: booked } = await db.from("appointments").select("preferred_doctor_staff_id")
+      .eq("id", accepted.data).single();
+    expect(booked?.preferred_doctor_staff_id).toBe(doctor.id);
+    expect((await reserve(otherPatientId)).error?.message).toBe("doctor_capacity_unavailable");
+    const { error: blockError } = await db.from("doctor_unavailable_periods").insert({
+      doctor_staff_id: doctor.id, starts_at: start, ends_at: end,
+    });
+    expect(blockError).toBeNull();
+    expect((await reserve(otherPatientId)).error?.message).toBe("doctor_unavailable");
+    const { error: inactiveError } = await db.from("staff_profiles").update({ is_active: false }).eq("id", doctor.id);
+    expect(inactiveError).toBeNull();
+    expect((await reserve(otherPatientId)).error?.message).toBe("doctor_ineligible");
+    const ordinary = await db.rpc("reserve_appointment_capacity", {
+      p_patient_id: otherPatientId, p_slot_id: slotId, p_service_id: service.id,
+    });
+    expect(ordinary.error).toBeNull();
+    const { data: clinicFirst } = await db.from("appointments").select("preferred_doctor_staff_id")
+      .eq("id", ordinary.data).single();
+    expect(clinicFirst?.preferred_doctor_staff_id).toBeNull();
+  });
+
+  it.skipIf(!run)("hides inactive and out-of-window capacity and enforces both checks during reservation", async () => {
+    const db = serviceClient();
+    const code = `FA04-${crypto.randomUUID().slice(0, 8)}`;
+    const { data: service, error: serviceError } = await db.from("clinic_services")
+      .insert({ code, name: `Fictional capacity ${code}`, default_duration_minutes: 20, is_active: false }).select("id").single();
+    if (serviceError || !service) throw serviceError ?? new Error("Missing fixture service");
+    const slotId = await ensureSlot(db, service.id, 5, 9, 2);
+    const bookedDate = new Date(Date.parse(manilaMorningIso(5).start) + 8 * 3_600_000).toISOString().slice(0, 10);
+    const patientId = await createPatient(db, "CapacityGuard");
+    const reserve = (id: string) => db.rpc("reserve_appointment_capacity", {
+      p_patient_id: patientId, p_slot_id: id, p_service_id: service.id,
+    });
+    expect(await listAvailableDates(code)).toEqual([]);
+    expect(await listAvailableSlots({ date: bookedDate, serviceCode: code })).toEqual([]);
+    expect((await reserve(slotId)).error?.message).toBe("service_unavailable");
+    expect((await db.from("clinic_services").update({ is_active: true }).eq("id", service.id)).error).toBeNull();
+    expect(await listAvailableDates(code)).toContainEqual({ date: bookedDate, hasAvailability: true });
+    expect(await listAvailableSlots({ date: bookedDate, serviceCode: code })).toEqual([
+      expect.objectContaining({ id: slotId }),
+    ]);
+    const { data: settings, error: settingsError } = await db.from("clinic_booking_settings")
+      .select("max_advance_days").eq("id", 1).single();
+    if (settingsError || !settings) throw settingsError ?? new Error("Missing booking settings");
+    const daysAhead = settings.max_advance_days + 2;
+    const farSlot = await ensureSlot(db, service.id, daysAhead, 9, 2);
+    const farDate = new Date(Date.parse(manilaMorningIso(daysAhead).start) + 8 * 3_600_000).toISOString().slice(0, 10);
+    expect(await listAvailableSlots({ date: farDate, serviceCode: code })).toEqual([]);
+    expect((await reserve(farSlot)).error?.message).toBe("slot_too_far");
+    expect((await db.from("clinic_services").update({ is_active: false }).eq("id", service.id)).error).toBeNull();
+  });
 });
