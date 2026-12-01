@@ -73,7 +73,7 @@ const SCREENS: Screen[] = [
   { name: "nurse-completed", path: "/dashboard/completed-assessments", role: "nurse" },
   { name: "doctor", path: "/dashboard", role: "doctor" },
   { name: "admin", path: "/admin", role: "admin" },
-  { name: "waiting-room", path: "/queue", tv: true },
+  { name: "waiting-room", path: "/queue", role: "admin", tv: true },
 ];
 // Path is filled in by seed() once the with-nurse visit exists.
 const ASSESSMENT_SCREEN: Screen = { name: "nurse-assessment", path: "", role: "nurse" };

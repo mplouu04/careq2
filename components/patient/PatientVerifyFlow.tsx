@@ -96,14 +96,14 @@ export function PatientVerifyFlow() {
         headers: patientHeaders,
         body: JSON.stringify({ action: "open_session" }),
       });
-      if (openRes.ok) {
+      const opened = (await openRes.json().catch(() => null)) as { ok?: boolean; next?: string; error?: string } | null;
+      if (openRes.ok && opened?.ok) {
         setStep("done");
         setInfo("You are signed in.");
         return;
       }
-      if (openRes.status !== 404) {
-        const failure = (await openRes.json().catch(() => null)) as { error?: string } | null;
-        setError(failure?.error ?? "Unable to continue. Try again.");
+      if (opened?.next !== "details") {
+        setError(opened?.error ?? "Unable to continue. Try again.");
         return;
       }
       setStep("register");
@@ -132,13 +132,13 @@ export function PatientVerifyFlow() {
           patientNumber: patientNumber.trim() || undefined,
         }),
       });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) {
-        if (res.status === 409) {
-          setStep("recovery");
-          setInfo(null);
-          return;
-        }
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; next?: string; error?: string } | null;
+      if (res.ok && body?.next === "help") {
+        setStep("recovery");
+        setInfo(null);
+        return;
+      }
+      if (!res.ok || !body?.ok) {
         setError(body?.error ?? "Unable to complete registration.");
         return;
       }

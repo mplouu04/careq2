@@ -169,9 +169,9 @@ export async function checkinWalkIn(body: {
 
   try {
     await consumePatientVerifyToken(body.verifyToken);
-  } catch (err) {
+  } catch {
     // Patient is already in queue; do not fail the check-in if mark-used races.
-    console.warn("[checkinWalkIn] failed to consume verify token after queue assign", err);
+    console.warn("[checkinWalkIn] failed to consume verify token after queue assign");
   }
 
   return { queueNumber, reference: ref };

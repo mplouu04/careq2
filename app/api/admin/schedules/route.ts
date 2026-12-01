@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const parsed = Schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   const result = await upsertOperatingHours(parsed.data.hours, {
-    userId: auth.session.userId,
+    userId: auth.session.staff.id,
     ip: getClientIp(request),
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

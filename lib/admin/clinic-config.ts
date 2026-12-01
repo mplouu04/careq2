@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import { logAudit } from "@/lib/audit";
 import { sanitize } from "@/lib/utils";
+import { isIP } from "node:net";
 
 const DAY_NAMES = [
   "Sunday",
@@ -201,18 +202,12 @@ export async function upsertOperatingHours(
   }
   if (days.length === 0) return { ok: true as const };
   const supabase = createServiceClient();
-  const { error } = await supabase.from("clinic_operating_hours").upsert(days, {
-    onConflict: "weekday",
+  const { error } = await supabase.rpc("save_clinic_hours", {
+    p_actor: audit.userId,
+    p_hours: days,
+    p_ip: isIP(audit.ip) ? audit.ip : undefined,
   });
-  if (error) return { ok: false as const, error: error.message, status: 400 as const };
-  void logAudit({
-    userId: audit.userId,
-    action: "operating_hours_update",
-    tableName: "clinic_operating_hours",
-    recordId: null,
-    ipAddress: audit.ip,
-    newValues: { days },
-  });
+  if (error) return { ok: false as const, error: "Unable to save clinic hours.", status: 400 as const };
   return { ok: true as const };
 }
 

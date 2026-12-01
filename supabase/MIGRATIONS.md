@@ -27,6 +27,7 @@ Legacy migrations are preserved in Git history and archived at:
 17. `1021_serialize_patient_reservations.sql` - serialize the same patient's booking writes across overlapping capacity slots
 18. `1022_own_appointment_idempotency.sql` - bind booking retries to the original patient and reservation and serialize matching keys
 19. `1023_patient_identity.sql` - permanent patient numbers, transactional duplicate review and verified portal sessions
+20. `1024_display_pairing_and_schedule_audit.sql` - revocable display sessions and atomic schedule auditing
 
 ## Local fictional fixtures
 

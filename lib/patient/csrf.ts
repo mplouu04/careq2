@@ -1,17 +1,27 @@
 import { getEnvSafe } from "@/lib/env";
+import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
 
 function allowedOrigins(): string[] {
-  const appUrl = getEnvSafe()?.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL;
+  const env = getEnvSafe();
+  const appUrl = env?.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL;
+  const local = process.env.VERCEL_ENV !== "production"
+    && isLocalCareqCleanSupabase(env?.NEXT_PUBLIC_SUPABASE_URL);
   const origins: string[] = [];
   if (appUrl) {
     try {
-      origins.push(new URL(appUrl).origin);
+      const url = new URL(appUrl);
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if ((url.protocol === "https:" && !loopback)
+        || (local && loopback && ["http:", "https:"].includes(url.protocol))) {
+        origins.push(url.origin);
+      }
     } catch {
       /* ignore */
     }
   }
-  // Local careq_clean app defaults
-  origins.push("http://127.0.0.1:3000", "http://localhost:3000");
+  if (local && process.env.NODE_ENV !== "production") {
+    origins.push("http://127.0.0.1:3000", "http://localhost:3000");
+  }
   return Array.from(new Set(origins));
 }
 
@@ -24,6 +34,7 @@ function originAllowed(origin: string): boolean {
  * When Origin is present it is authoritative — a custom header must not bypass a bad Origin.
  */
 export function assertPatientMutationOrigin(request: Request): boolean {
+  if (!allowedOrigins().length) return false;
   const origin = request.headers.get("origin");
   if (origin) {
     return originAllowed(origin);

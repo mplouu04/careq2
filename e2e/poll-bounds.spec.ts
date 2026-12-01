@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { localDisplayFixtures, pairFixture } from "./display-fixtures";
 
 test.describe("Bounded display polling", () => {
-  test("waiting-room polls are bounded over a fixed interval", async ({ page }) => {
+  test("waiting-room polls are bounded over a fixed interval", async ({ page, baseURL }) => {
+    test.skip(!localDisplayFixtures, "Requires isolated local display fixtures");
+    await pairFixture(page, baseURL!);
     let publicCalls = 0;
     await page.route("**/api/queue/public**", async (route) => {
       publicCalls += 1;

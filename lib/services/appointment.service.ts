@@ -153,10 +153,7 @@ export async function lookupAppointmentByReference(reference: string, phone: str
   } | null;
 
   if (!patientPhonesMatch(patient, phoneInput)) {
-    console.warn("[lookupAppointmentByReference] phone verification failed", {
-      reference: ref,
-      patientId: checkin.patient_id,
-    });
+    console.warn("[lookupAppointmentByReference] phone verification failed");
     return { appointments: [], publicId: null, patientName: "" };
   }
 

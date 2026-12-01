@@ -303,6 +303,41 @@ export type Database = {
         }
         Relationships: []
       }
+      display_screen_sessions: {
+        Row: {
+          created_by_staff_id: string
+          expires_at: string
+          id: string
+          paired_at: string | null
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_by_staff_id: string
+          expires_at?: string
+          id?: string
+          paired_at?: string | null
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_by_staff_id?: string
+          expires_at?: string
+          id?: string
+          paired_at?: string | null
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "display_screen_sessions_created_by_staff_id_fkey"
+            columns: ["created_by_staff_id"]
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       doctor_availability: {
         Row: {
           capacity_override: number | null
@@ -1217,6 +1252,10 @@ export type Database = {
           outcome: string
           patient_id: string
         }[]
+      }
+      save_clinic_hours: {
+        Args: { p_actor: string; p_hours: Json; p_ip?: string }
+        Returns: undefined
       }
       save_nursing_assessment_draft: {
         Args: { p_fields: Json; p_staff_id: string; p_visit_id: string }

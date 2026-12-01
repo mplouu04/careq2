@@ -27,13 +27,16 @@ export function DisplayModule() {
     <div className="space-y-6">
       <PageHeader
         title="Display"
-        subtitle="The waiting-room board uses the privacy-safe public queue projection. Destinations come from active rooms and services."
+        subtitle="Paired waiting-room screens show ticket numbers and active room destinations."
       />
       {error && <FormError message={error} />}
       <p className="text-body-sm text-muted-foreground">
-        Open the live board:{" "}
+        <Link href="/queue?setup=1" className="text-primary underline-offset-4 hover:underline">
+          Pair or revoke screens
+        </Link>
+        {" / "}
         <Link href="/queue" target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">
-          /queue
+          Preview display
         </Link>
       </p>
       {!rooms && !error && <LoadingState label="Loading destinations…" />}

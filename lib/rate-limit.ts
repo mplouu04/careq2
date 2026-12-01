@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createServiceClient } from "@/lib/supabase/service";
 import { logWarn } from "@/lib/observability";
 
 export const PATIENT_VERIFY_RATE_LIMIT = { max: 5, windowSeconds: 60 } as const;
@@ -23,7 +24,7 @@ export async function checkRateLimit(
   failClosed = true
 ): Promise<boolean> {
   try {
-    const supabase = createAdminClient();
+    const supabase = createServiceClient();
     const { data, error } = await supabase.rpc("increment_rate_limit", {
       p_action: action,
       p_ip: ip,

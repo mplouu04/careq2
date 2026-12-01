@@ -55,6 +55,21 @@ Configured in [`vercel.json`](../vercel.json):
 
 A GitHub Actions backup cron (`.github/workflows/cron-backup.yml`) can call `/api/cron/reminders` if Vercel cron fails. Set repo secrets `APP_URL` and `CRON_SECRET`.
 
+## Access configuration
+
+Set `NEXT_PUBLIC_APP_URL` to the deployed HTTPS origin for patient mutations.
+The local production build requires an explicit loopback app URL and the isolated local Supabase API.
+Reverse proxies must preserve the browser-facing `Host` header on API requests.
+
+To provision a waiting-room device, open **Admin → Display → Pair or revoke screens**,
+generate a code, and enter it at `/queue` on the device. Codes expire after ten minutes
+and can be used once. A paired browser expires after 30 days or when an administrator revokes it.
+Administrator preview uses the current staff session.
+
+For staff offboarding, deactivate the staff profile. The server checks the active flag,
+current role and Auth user link on subsequent requests. Keep the staff profile for clinical
+and audit attribution. Auth account removal or unlinking is separate from the staff record.
+
 ## Health check
 
 - **Public:** `GET /api/health` returns `{ status: "ok" | "degraded" }` only.

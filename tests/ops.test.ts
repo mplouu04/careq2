@@ -81,6 +81,32 @@ describe("lib/email sendAppointmentReminder", () => {
     });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("keeps provider response bodies and transport exceptions out of warnings", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service");
+    vi.stubEnv("RESEND_API_KEY", "fictional-provider-key");
+    vi.stubEnv("RESEND_FROM_EMAIL", "sender@example.test");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const secret = "person@example.test code 123456";
+    try {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ message: secret }), { status: 429 }));
+      vi.mocked(fetch).mockRejectedValueOnce(new Error(secret));
+      const { sendEmailVerificationCode } = await import("../lib/email");
+      const payload = { to: "person@example.test", code: "123456", clinicName: "Fictional Clinic" };
+      expect(await sendEmailVerificationCode(payload)).toEqual({
+        ok: false, error: "Email provider HTTP 429", retryable: true,
+      });
+      expect(await sendEmailVerificationCode(payload)).toEqual({
+        ok: false, error: "Email transport failed", retryable: true,
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/person@example\.test|123456|fictional-provider-key/);
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("lib/cron-auth verifyCronAuth", () => {

@@ -70,11 +70,12 @@ export async function POST(request: Request) {
   if (parsed.data.action === "open_session") {
     const result = await openSessionForVerifiedEmail(proof);
     if (!result.ok) {
+      if (result.status === 404) return jsonWithCors(request, { next: "details" });
       return jsonWithCors(request, { error: result.error }, { status: result.status });
     }
     await setPatientSessionCookie(result.sessionToken);
     await clearEmailProofCookie();
-    return jsonWithCors(request, { ok: true, patientId: result.patientId });
+    return jsonWithCors(request, { ok: true });
   }
 
   if (!parsed.data.firstName || !parsed.data.lastName || !parsed.data.dateOfBirth) {
@@ -95,10 +96,11 @@ export async function POST(request: Request) {
   });
 
   if (!result.ok) {
+    if (result.status === 409) return jsonWithCors(request, { next: "help" });
     return jsonWithCors(request, { error: result.error }, { status: result.status });
   }
 
   await setPatientSessionCookie(result.sessionToken);
   await clearEmailProofCookie();
-  return jsonWithCors(request, { ok: true, patientId: result.patientId });
+  return jsonWithCors(request, { ok: true });
 }

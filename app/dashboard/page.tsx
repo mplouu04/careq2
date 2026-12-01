@@ -1,4 +1,5 @@
 import { getStaffSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { CareqCard, PageHeader } from "@/components/careq";
 import { StaffQueueBoard } from "@/components/staff/StaffQueueBoard";
 import { ReceptionOverview } from "@/components/staff/ReceptionOverview";
@@ -8,7 +9,8 @@ import { listStaffQueueToday } from "@/lib/visits/queue-board";
 
 export default async function DashboardPage() {
   const session = await getStaffSession();
-  const { id, role, first_name } = session!.staff;
+  if (!session) redirect("/login");
+  const { id, role, first_name } = session.staff;
 
   if (role === "receptionist") return <ReceptionOverview firstName={first_name} />;
 

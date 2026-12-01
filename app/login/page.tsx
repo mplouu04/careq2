@@ -3,8 +3,12 @@ import Link from "next/link";
 import { LoginForm } from "@/components/staff/LoginForm";
 import { SkipToContent } from "@/components/layout/SkipToContent";
 import { CareqCard, FormPageSkeleton, PageHeader } from "@/components/careq";
+import { getStaffSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const session = await getStaffSession();
+  if (session) redirect(session.staff.role === "admin" ? "/admin" : "/dashboard");
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SkipToContent />

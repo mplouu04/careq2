@@ -10,16 +10,19 @@ type StructuredLog = {
 };
 
 const PHI_FIELD_PATTERN =
-  /^(patientName|dob|phone|email|address|reason|firstName|lastName|phoneLast7|patient_name)$/i;
+  /email|phone|address|first.?name|last.?name|patient.?name|birth|dob|reason|token|secret|password|authorization|cookie|header|payload|body|clinical|assessment|complaint|observations|code|message|detail|stack|recipient|otp|error|^ip$/i;
 
 function scrubValue(key: string, value: unknown): unknown {
   if (PHI_FIELD_PATTERN.test(key)) {
     return "[redacted]";
   }
+  if (Array.isArray(value)) return value.map((item) => scrubValue(key, item));
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return scrubContext(value as Record<string, unknown>);
   }
-  return value;
+  return typeof value === "string"
+    ? value.replace(/[^\s<>]+@[^\s<>]+/g, "[redacted]").replace(/\+?\d[\d ()-]{7,}\d/g, "[redacted]")
+    : value;
 }
 
 export function scrubContext(
@@ -66,14 +69,12 @@ export function captureException(
   error: unknown,
   context?: Record<string, unknown>
 ) {
-  const message = error instanceof Error ? error.message : String(error);
-  const stack = error instanceof Error ? error.stack : undefined;
   const scrubbed = scrubContext(context);
   emit({
     level: "error",
-    message,
+    message: "operation_failed",
     timestamp: new Date().toISOString(),
-    context: { ...scrubbed, stack },
+    context: scrubbed,
   });
 
   if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
@@ -83,6 +84,14 @@ export function captureException(
 
 export function initSentryScrubbing(): void {
   Sentry.addEventProcessor((event) => {
+    delete event.request;
+    delete event.user;
+    delete event.breadcrumbs;
+    delete event.logentry;
+    if (event.message) event.message = "Operation failed";
+    for (const exception of event.exception?.values ?? []) {
+      if (exception.value) exception.value = "Operation failed";
+    }
     if (event.extra) {
       event.extra = scrubContext(event.extra as Record<string, unknown>);
     }

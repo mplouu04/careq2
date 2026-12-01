@@ -303,9 +303,7 @@ export async function verifyPatientByDobAndPhone(
   const matched = (patients ?? []).filter((p) => patientPhonesMatch(p, phoneLast7));
 
   if (!matched.length) {
-    console.warn("[verifyPatientByDobAndPhone] verification failed", {
-      candidateCount: patients?.length ?? 0,
-    });
+    console.warn("[verifyPatientByDobAndPhone] verification failed");
     return { matched: false };
   }
 

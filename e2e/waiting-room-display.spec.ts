@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import type { PublicDisplayTicket } from "../lib/visits/public-display";
+import { displayFixtureDb, localDisplayFixtures, pairFixture } from "./display-fixtures";
 
 const SCREENSHOTS = process.env.CAREQ_DISPLAY_SHOTS;
 const TV_VIEWPORTS = [[1280, 720], [1920, 1080], [3840, 2160]] as const;
@@ -28,6 +29,10 @@ const normalBoard = board(
 );
 
 test.describe("Waiting-room display", () => {
+  test.skip(!localDisplayFixtures, "Requires isolated local display fixtures");
+  test.beforeEach(async ({ page, baseURL }) => {
+    await pairFixture(page, baseURL!);
+  });
   test("TV board loads now-serving layout without staff controls", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/queue");
@@ -38,11 +43,60 @@ test.describe("Waiting-room display", () => {
     await expect(page.getByRole("button", { name: /call next/i })).toHaveCount(0);
   });
 
-  test("screen route stays read-only sanitized display", async ({ page }) => {
+  test("invalid screen IDs cannot grant queue access", async ({ page }) => {
+    await page.context().clearCookies();
     await page.goto("/queue/lobby");
-    await expect(page.getByRole("heading", { name: /now serving/i })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(page.getByRole("heading", { name: /pair this waiting-room screen/i })).toBeVisible();
+    expect((await page.request.get("/api/queue/public")).status()).toBe(403);
+  });
+
+  test("administrator can pair a screen once and revocation blocks subsequent polls", async ({ page, browser, baseURL }) => {
+    await page.context().clearCookies();
+    const admin = await browser.newContext({ baseURL });
+    try {
+      const login = await admin.request.post("/api/auth/login", {
+        data: { email: "fictional.admin@careq.local", password: process.env.STAFF_LOCAL_PASSWORD },
+      });
+      expect(login.status()).toBe(200);
+      expect((await admin.request.get("/api/queue/public")).status()).toBe(200);
+      const setup = await admin.newPage();
+      await setup.goto("/queue?setup=1");
+      await setup.getByRole("button", { name: "Generate pairing code" }).click();
+      const output = setup.locator("main [role=status]");
+      await expect(output).toHaveText(/^[A-Za-z0-9_-]{43}$/);
+      const code = await output.innerText();
+      await page.goto("/queue");
+      await page.getByLabel("Pairing code").fill(code);
+      await page.getByRole("button", { name: "Pair screen" }).click();
+      await expect(page.getByRole("heading", { name: "Now serving" })).toBeVisible();
+      const id = new URL(page.url()).pathname.split("/").at(-1)!;
+      const pollStatus = () => page.evaluate(async () => (await fetch("/api/queue/public")).status);
+      expect(await pollStatus()).toBe(200);
+      const secondContext = await browser.newContext({ baseURL });
+      try {
+        const second = await secondContext.newPage();
+        await second.goto("/queue");
+        await second.getByLabel("Pairing code").fill(code);
+        await second.getByRole("button", { name: "Pair screen" }).click();
+        await expect(second.locator("main [role=alert]")).toHaveText("The pairing code is invalid or expired.");
+      } finally {
+        await secondContext.close();
+      }
+
+      await setup.reload();
+      await setup.locator("li").filter({ hasText: id.slice(0, 8) }).getByRole("button", { name: "Revoke" }).click();
+      await expect(setup.locator("li").filter({ hasText: id.slice(0, 8) })).toHaveCount(0);
+      expect(await pollStatus()).toBe(403);
+
+      const fixture = await pairFixture(page, baseURL!);
+      const { error } = await displayFixtureDb().from("display_screen_sessions")
+        .update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", fixture);
+      expect(error).toBeNull();
+      expect(await pollStatus()).toBe(403);
+      expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    } finally {
+      await admin.close();
+    }
   });
 
   test("empty and normal boards fit the landscape sizes and a narrow browser", async ({ page }) => {

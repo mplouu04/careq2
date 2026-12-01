@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withRateLimit } from "@/lib/api/with-auth";
 import { unavailableLegacyResponse } from "@/lib/api/unavailable";
+import { canReadDisplay } from "@/lib/visits/display-access";
 import {
   assertPublicPayloadSafe,
   getPublicDisplayPayload,
@@ -16,6 +17,9 @@ export const dynamic = "force-dynamic";
 export const GET = withRateLimit(
   "queue_public",
   async () => {
+    if (!await canReadDisplay()) {
+      return NextResponse.json({ error: "Display authorization required" }, { status: 403 });
+    }
     const payload = await getPublicDisplayPayload();
     if (!assertPublicPayloadSafe(payload)) {
       return NextResponse.json({ error: "Display unavailable" }, { status: 500 });
@@ -23,7 +27,7 @@ export const GET = withRateLimit(
     return NextResponse.json({
       ...payload,
       fields: PUBLIC_DISPLAY_FIELDS,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   },
   { max: 120, windowSeconds: 60, failClosed: true }
 );

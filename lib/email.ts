@@ -1,5 +1,5 @@
 import { getEnvSafe } from "@/lib/env";
-import { captureException, logWarn } from "@/lib/observability";
+import { logWarn } from "@/lib/observability";
 import { escapeHtml } from "@/lib/html";
 
 export type AppointmentReminderPayload = {
@@ -76,28 +76,26 @@ export async function sendAppointmentReminder(
       }),
     });
 
-    const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+    const body = res.ok ? (await res.json().catch(() => ({}))) as { id?: string } : {};
 
     if (!res.ok) {
-      const message = body.message ?? `Resend HTTP ${res.status}`;
+      const message = `Email provider HTTP ${res.status}`;
       logWarn("email_send_failed", {
         reference: payload.referenceNumber,
-        to: payload.to,
         status: res.status,
-        message,
       });
       return { ok: false, error: message, retryable: res.status >= 500 || res.status === 429 };
     }
 
     return { ok: true, id: body.id };
-  } catch (err) {
-    captureException(err, {
+  } catch {
+    logWarn("email_transport_failed", {
       context: "sendAppointmentReminder",
       reference: payload.referenceNumber,
     });
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Send failed",
+      error: "Email transport failed",
       retryable: true,
     };
   }
@@ -152,25 +150,23 @@ export async function sendEmailVerificationCode(
       }),
     });
 
-    const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+    const body = res.ok ? (await res.json().catch(() => ({}))) as { id?: string } : {};
 
     if (!res.ok) {
-      const message = body.message ?? `Resend HTTP ${res.status}`;
+      const message = `Email provider HTTP ${res.status}`;
       logWarn("email_send_failed", {
         context: "email_verification",
-        to: payload.to,
         status: res.status,
-        message,
       });
       return { ok: false, error: message, retryable: res.status >= 500 || res.status === 429 };
     }
 
     return { ok: true, id: body.id };
-  } catch (err) {
-    captureException(err, { context: "sendEmailVerificationCode" });
+  } catch {
+    logWarn("email_transport_failed", { context: "sendEmailVerificationCode" });
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Send failed",
+      error: "Email transport failed",
       retryable: true,
     };
   }
