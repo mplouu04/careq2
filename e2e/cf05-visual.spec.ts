@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomBytes, randomUUID } from "crypto";
 import fs from "fs";
@@ -64,18 +64,28 @@ const SCREENS: Screen[] = [
   { name: "patient-visits", path: "/patient/visits", patient: true },
   { name: "staff-login", path: "/login" },
   { name: "reception", path: "/dashboard", role: "reception" },
+  { name: "reception-appointments", path: "/dashboard/appointments", role: "reception" },
+  { name: "reception-patients", path: "/dashboard/patients", role: "reception" },
+  { name: "reception-arrivals", path: "/dashboard/arrivals", role: "reception" },
+  { name: "reception-queue", path: "/dashboard/queue", role: "reception" },
   { name: "nurse", path: "/dashboard", role: "nurse" },
+  { name: "nurse-queue", path: "/dashboard/assessment-queue", role: "nurse" },
+  { name: "nurse-completed", path: "/dashboard/completed-assessments", role: "nurse" },
   { name: "doctor", path: "/dashboard", role: "doctor" },
   { name: "admin", path: "/admin", role: "admin" },
   { name: "waiting-room", path: "/queue", tv: true },
 ];
+// Path is filled in by seed() once the with-nurse visit exists.
+const ASSESSMENT_SCREEN: Screen = { name: "nurse-assessment", path: "", role: "nurse" };
+const REVIEW_SCREEN: Screen = { name: "nurse-assessment-read-only", path: "", role: "nurse" };
+SCREENS.push(ASSESSMENT_SCREEN, REVIEW_SCREEN);
 
 function pepper() {
   return process.env.EMAIL_CODE_PEPPER || process.env.CRON_SECRET || SERVICE || "careq-local-patient-pepper";
 }
 
 let patientToken = "";
-const storage: Partial<Record<Role, string>> = {};
+const storage: Partial<Record<Role, Awaited<ReturnType<BrowserContext["storageState"]>>>> = {};
 
 async function seed() {
   const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
@@ -109,7 +119,7 @@ async function seed() {
   const b = await mk("Marco", "Fictional", null);
   const me = await mk("Ana", "Fictional", `ana.cf05.${tag}@careq.local`);
   const ta = await arrive(a);
-  await arrive(b);
+  const tb = await arrive(b);
   await arrive(me);
   await db.rpc("transition_queue_ticket", {
     p_ticket_id: ta,
@@ -117,6 +127,38 @@ async function seed() {
     p_next_status: "called",
     p_staff_id: STAFF.nurse,
   });
+  await db.rpc("transition_queue_ticket", {
+    p_ticket_id: ta,
+    p_expected_status: "called",
+    p_next_status: "with_nurse",
+    p_staff_id: STAFF.nurse,
+  });
+  const { data: taRow } = await db.from("queue_tickets").select("visit_id").eq("id", ta).single();
+  ASSESSMENT_SCREEN.path = `/dashboard/assessments/${taRow!.visit_id}`;
+  for (const [from, to] of [["waiting", "called"], ["called", "with_nurse"]]) {
+    const { error: transitionError } = await db.rpc("transition_queue_ticket", {
+      p_ticket_id: tb,
+      p_expected_status: from,
+      p_next_status: to,
+      p_staff_id: STAFF.nurse,
+    });
+    if (transitionError) throw transitionError;
+  }
+  const review = await db.from("queue_tickets").select("visit_id").eq("id", tb).single();
+  if (review.error) throw review.error;
+  const completed = await db.rpc("complete_nursing_assessment", {
+    p_staff_id: STAFF.nurse,
+    p_visit_id: review.data.visit_id,
+    p_fields: {
+      chief_complaint: "Headache since yesterday",
+      bp_systolic_mmhg: 120,
+      bp_diastolic_mmhg: 80,
+      temperature_c: 37.2,
+      allergies_status: "none_known",
+    },
+  });
+  if (completed.error) throw completed.error;
+  REVIEW_SCREEN.path = `/dashboard/assessments/${review.data.visit_id}`;
   patientToken = randomBytes(32).toString("base64url");
   const { error } = await db.from("patient_portal_sessions").insert({
     patient_id: me,
@@ -136,10 +178,8 @@ async function login(browser: Browser, baseURL: string, role: Role) {
   }[role];
   const res = await ctx.request.post("/api/auth/login", { data: { email, password: PASSWORD } });
   expect(res.status(), `login ${role}`).toBe(200);
-  const file = path.join(SHOTS, `.state-${role}.json`);
-  await ctx.storageState({ path: file });
+  storage[role] = await ctx.storageState();
   await ctx.close();
-  storage[role] = file;
 }
 
 async function open(browser: Browser, baseURL: string, screen: Screen, w: number, h: number) {
@@ -228,13 +268,24 @@ test.describe("CF-05 rendered inspection", () => {
   for (const screen of SCREENS) {
     test(`${screen.name}: screenshots and no horizontal overflow`, async ({ browser, baseURL }) => {
       const overflows: string[] = [];
-      const shotSet = new Set((screen.tv ? TV_VIEWPORTS : SHOT_VIEWPORTS).map(([w, h]) => `${w}x${h}`));
+      const viewports = screen.role === "nurse" ? [...SHOT_VIEWPORTS, [1920, 1080]] : SHOT_VIEWPORTS;
+      const shotSet = new Set((screen.tv ? TV_VIEWPORTS : viewports).map(([w, h]) => `${w}x${h}`));
       for (const [w, h] of ALL_VIEWPORTS) {
         const { ctx, page } = await open(browser, baseURL!, screen, w, h);
         const over = await overflowX(page);
         if (over) overflows.push(`${w}x${h} ${over}`);
         if (shotSet.has(`${w}x${h}`)) {
           await page.screenshot({ path: path.join(SHOTS, `${screen.name}-${w}x${h}.png`), fullPage: !screen.tv });
+          if (screen.name === "nurse") {
+            const toggle = page.getByRole("button", { name: "Open navigation" });
+            if (w < 768) await toggle.click();
+            await expect(page.getByRole("navigation", { name: "Nursing" })).toBeVisible();
+            await page.screenshot({ path: path.join(SHOTS, `staff-sidebar-${w}x${h}.png`) });
+            if (w < 768) {
+              await page.keyboard.press("Escape");
+              await expect(toggle).toBeFocused();
+            }
+          }
         }
         await ctx.close();
       }

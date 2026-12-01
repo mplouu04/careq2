@@ -14,6 +14,12 @@ Legacy migrations are preserved in Git history and archived at:
 4. `1003_cf03_reference_data.sql` - stable reference rows (services/rooms)
 5. `1005_cf04a_auth_hardening.sql` - drop staff_sessions; role-gated queue transitions
 6. `1006_cf04b_patient_portal.sql` - patient portal sessions, email proofs, verification consume
+7. `1007`–`1011` - CF-04C/D/E booking, visits/queue, display, rate limits, preference≠assignment
+8. `1012_cf08_admin_desk_separation.sql` - arrival confirm receptionist-only (admin not desk)
+9. `1013_cf08_admin_grants.sql` - service-role grants for admin clinic configuration
+10. `1014_cf09_ready_for_doctor_status.sql` - queue status for assessment handoff
+11. `1015_cf09_nursing_assessments.sql` - nursing assessments, assignment checks, audit records, and atomic handoff
+12. `1016_cf10_nurse_cannot_complete.sql` - doctor-only visit completion
 
 ## Local fictional fixtures
 

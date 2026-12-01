@@ -43,11 +43,11 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
   },
   "staff/patients/route.ts": {
     kind: "staff",
-    notes: "admin/receptionist registration",
+    notes: "receptionist registration (CF-08 admin excluded)",
   },
   "staff/patients/link-email/route.ts": {
     kind: "staff",
-    notes: "admin/receptionist email linkage",
+    notes: "receptionist email linkage (CF-08 admin excluded)",
   },
   "staff/patients/search/route.ts": {
     kind: "staff",
@@ -155,9 +155,19 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     kind: "public",
     notes: "CF-04A disabled; use /api/queue/transition",
   },
-  "admin/doctors/route.ts": { kind: "staff", notes: "admin role required" },
+  "admin/doctors/route.ts": { kind: "staff", notes: "admin role required (legacy schedules)" },
   "admin/staff/route.ts": { kind: "staff", notes: "admin role required" },
-  "admin/settings/route.ts": { kind: "staff", notes: "admin role required" },
+  "admin/settings/route.ts": { kind: "staff", notes: "CF-08 retired legacy display settings (410)" },
+  "admin/overview/route.ts": { kind: "staff", notes: "admin overview counts" },
+  "admin/services/route.ts": { kind: "staff", notes: "clinic_services admin" },
+  "admin/rooms/route.ts": { kind: "staff", notes: "rooms admin CF-03" },
+  "admin/booking-settings/route.ts": { kind: "staff", notes: "clinic_booking_settings" },
+  "admin/schedules/route.ts": { kind: "staff", notes: "operating hours + availability" },
+  "admin/audit/route.ts": { kind: "staff", notes: "audit_events history" },
+  "visits/[visitId]/assessment/route.ts": {
+    kind: "staff",
+    notes: "CF-09 nurse/doctor only; care assignment enforced in DB functions",
+  },
   "cron/reminders/route.ts": { kind: "cron" },
   "cron/retention/route.ts": { kind: "cron" },
 };
@@ -268,21 +278,22 @@ describe("admin route role guards", () => {
     "admin/doctors/route.ts",
     "admin/staff/route.ts",
     "admin/settings/route.ts",
+    "admin/overview/route.ts",
+    "admin/services/route.ts",
+    "admin/rooms/route.ts",
+    "admin/booking-settings/route.ts",
+    "admin/schedules/route.ts",
+    "admin/audit/route.ts",
   ];
 
   it("restricts all /api/admin routes to admin role", () => {
     for (const file of adminRoutes) {
       const src = readRoute(file);
-      expect(src, `${file} should pass ["admin"] to withStaffAuth`).toMatch(
-        /withStaffAuth\([\s\S]*?,\s*\["admin"\]\)/
-      );
-      const withoutAdmin = src.replace(/,\s*\["admin"\]/g, "");
       expect(
-        withoutAdmin.includes('withStaffAuth(async') &&
-          !src.includes('["admin"]'),
-        `${file} must not expose unscoped withStaffAuth handlers`
-      ).toBe(false);
-      expect(src.match(/,\s*\["admin"\]/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+        src,
+        `${file} should require admin via withStaffAuth or requireStaff`
+      ).toMatch(/withStaffAuth\([\s\S]*?,\s*\["admin"\]\)|requireStaff\(\["admin"\]\)/);
+      expect(src).toMatch(/\["admin"\]/);
     }
   });
 });

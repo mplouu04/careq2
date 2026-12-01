@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getStaffSession } from "@/lib/auth";
-import { StaffHeader } from "@/components/layout/StaffHeader";
-import { SkipToContent } from "@/components/layout/SkipToContent";
+import { WorkspaceShell } from "@/components/layout/WorkspaceShell";
+import { STAFF_SHELL } from "@/lib/staff/nav";
 
 export default async function DashboardLayout({
   children,
@@ -12,16 +12,8 @@ export default async function DashboardLayout({
   if (!session) redirect("/login");
 
   return (
-    <div className="min-h-screen bg-background">
-      <SkipToContent />
-      <StaffHeader staff={session.staff} />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="max-w-careq mx-auto px-margin-mobile md:px-margin-desktop py-8 outline-none"
-      >
-        {children}
-      </main>
-    </div>
+    <WorkspaceShell staff={session.staff} {...STAFF_SHELL[session.staff.role]}>
+      {children}
+    </WorkspaceShell>
   );
 }

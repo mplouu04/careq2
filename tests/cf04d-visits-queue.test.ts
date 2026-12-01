@@ -120,6 +120,8 @@ describe("CF-04D arrival visits queue (local integration)", () => {
     const patientId = await createPatient(client, "Sig");
     const signal = await signalPatientArrival({ patientId });
     expect(signal.ok).toBe(true);
+    const repeat = await signalPatientArrival({ patientId });
+    expect(repeat.ok && signal.ok && repeat.signalId === signal.signalId).toBe(true);
 
     const { count: visits } = await client
       .from("visits")

@@ -1,5 +1,6 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import type { StaffSession } from "@/lib/auth/staff";
+import type { Database } from "@/types/database";
 import { hasRole } from "@/lib/auth/permissions";
 
 export type BookInput = {
@@ -87,7 +88,7 @@ export async function cancelAppointment(params: {
   if (!appt) return { ok: false, error: "Appointment not found.", status: 404 };
 
   if (params.staff) {
-    if (!hasRole(params.staff, ["admin", "receptionist"])) {
+    if (!hasRole(params.staff, ["receptionist"])) {
       return { ok: false, error: "Forbidden", status: 403 };
     }
   } else if (!params.patientId || params.patientId !== appt.patient_id) {
@@ -127,7 +128,7 @@ export async function rescheduleAppointment(params: {
   if (!appt) return { ok: false, error: "Appointment not found.", status: 404 };
 
   if (params.staff) {
-    if (!hasRole(params.staff, ["admin", "receptionist"])) {
+    if (!hasRole(params.staff, ["receptionist"])) {
       return { ok: false, error: "Forbidden", status: 403 };
     }
   } else if (!params.patientId || params.patientId !== appt.patient_id) {
@@ -178,4 +179,48 @@ export async function listPatientAppointments(patientId: string) {
       hasPreferredDoctor: Boolean(row.preferred_doctor_staff_id),
     };
   });
+}
+
+/** Reception day/range list across the clinic. Dates are clinic-local YYYY-MM-DD. */
+export async function listClinicAppointments(opts: {
+  from: string;
+  to: string;
+  status?: Database["public"]["Enums"]["appointment_status"];
+}) {
+  const service = createServiceClient();
+  // shortcut: fixed +08:00 (Asia/Manila, no DST); revisit if clinics span time zones.
+  let query = service
+    .from("appointments")
+    .select(
+      "id, status, patient_id, service_id, clinic_capacity_slots!inner(slot_starts_at), clinic_services(code, name), patients(first_name, last_name, date_of_birth)"
+    )
+    .gte("clinic_capacity_slots.slot_starts_at", `${opts.from}T00:00:00+08:00`)
+    .lte("clinic_capacity_slots.slot_starts_at", `${opts.to}T23:59:59+08:00`)
+    .order("slot_starts_at", { referencedTable: "clinic_capacity_slots", ascending: true })
+    .limit(200);
+  if (opts.status) query = query.eq("status", opts.status);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? [])
+    .map((row) => {
+      const slot = row.clinic_capacity_slots as unknown as { slot_starts_at: string } | null;
+      const svc = row.clinic_services as unknown as { code: string; name: string } | null;
+      const p = row.patients as unknown as {
+        first_name: string;
+        last_name: string;
+        date_of_birth: string;
+      } | null;
+      return {
+        id: row.id,
+        status: row.status,
+        patientId: row.patient_id,
+        patientName: p ? `${p.first_name} ${p.last_name}` : "Patient",
+        patientDob: p?.date_of_birth ?? null,
+        startsAt: slot?.slot_starts_at ?? null,
+        serviceCode: svc?.code ?? null,
+        serviceName: svc?.name ?? null,
+      };
+    })
+    .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
 }

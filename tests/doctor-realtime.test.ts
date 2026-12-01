@@ -60,14 +60,13 @@ describe("doctor list Realtime invalidation wiring", () => {
     expect(src).not.toMatch(/\/api\/queue\/\[id\]/);
   });
 
-  it("admin toggle mutation invalidates the public doctors list", () => {
+  it("admin staff module toggles via /api/admin/staff (CF-08 routes)", () => {
     const src = fs.readFileSync(
-      path.join(ROOT, "components", "admin", "AdminPanel.tsx"),
+      path.join(ROOT, "components", "admin", "modules", "StaffModule.tsx"),
       "utf8"
     );
-    expect(src).toMatch(
-      /toggleStaffMutation[\s\S]{0,1500}queryKeys\.doctors\.list\(\)/
-    );
+    expect(src).toMatch(/\/api\/admin\/staff/);
+    expect(src).toMatch(/toggle_active/);
   });
 
   it("toggleStaffActive broadcasts a doctors-changed event when the row is a doctor", () => {

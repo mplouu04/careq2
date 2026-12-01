@@ -1,54 +1,41 @@
 import { getStaffSession } from "@/lib/auth";
-import { CareqCard } from "@/components/careq";
+import { CareqCard, PageHeader } from "@/components/careq";
 import { StaffQueueBoard } from "@/components/staff/StaffQueueBoard";
-import { ReceptionArrival } from "@/components/staff/ReceptionArrival";
-import { cn } from "@/lib/utils";
+import { ReceptionOverview } from "@/components/staff/ReceptionOverview";
+import { NurseStation } from "@/components/staff/NurseStation";
+import { listStaffQueueToday } from "@/lib/visits/queue-board";
 
 export default async function DashboardPage() {
   const session = await getStaffSession();
-  const role = session!.staff.role;
-  const desk = role === "admin" || role === "receptionist";
+  const { id, role, first_name } = session!.staff;
 
+  if (role === "receptionist") return <ReceptionOverview firstName={first_name} />;
+
+  if (role === "nurse") {
+    // shortcut: counted at page load; it refreshes on the next navigation back to the station.
+    const assessedToday = (await listStaffQueueToday({ assessedBy: id })).length;
+    return (
+      <>
+        <PageHeader title="Nurse station" subtitle="Assess the patient with you, then hand off to the doctor." />
+        <NurseStation staffId={id} assessedToday={assessedToday} />
+      </>
+    );
+  }
+
+  const doctor = role === "doctor";
   return (
-    <div className={cn("grid gap-6", desk && "lg:grid-cols-[minmax(20rem,26rem)_1fr] lg:items-start")}>
-      {desk && (
-        <section aria-labelledby="arrival-heading" className="space-y-3">
-          <div>
-            <h1 id="arrival-heading" className="text-headline-md text-foreground">
-              Arrival
-            </h1>
-            <p className="text-body-sm text-muted-foreground mt-1">
-              Confirm physical arrival after identity verification. Patient signals alone do not
-              create visits or tickets.
-            </p>
-          </div>
-          <CareqCard className="p-4 md:p-5">
-            <ReceptionArrival />
-          </CareqCard>
-        </section>
-      )}
-
-      <section aria-labelledby="queue-heading" className="space-y-3 min-w-0">
-        <div>
-          {desk ? (
-            <h2 id="queue-heading" className="text-headline-md text-foreground">
-              Today’s queue
-            </h2>
-          ) : (
-            <h1 id="queue-heading" className="text-headline-md text-foreground">
-              Queue
-            </h1>
-          )}
-          <p className="text-body-sm text-muted-foreground mt-1">
-            {role === "admin"
-              ? "View only. Clinical queue actions belong to reception, nurses and doctors."
-              : "Call the next patient in order, then move each ticket through the visit."}
-          </p>
-        </div>
-        <CareqCard className="p-4 md:p-5">
-          <StaffQueueBoard role={role} />
-        </CareqCard>
-      </section>
-    </div>
+    <>
+      <PageHeader
+        title={doctor ? "Consultation" : "Operations queue"}
+        subtitle={
+          doctor
+            ? "Accept eligible patients, progress the consult, and complete the visit. Preferential doctor requests never override clinical assignment rules."
+            : "Read-only view of today's queue. Registration, booking, arrival confirmation and clinical transitions are not admin actions."
+        }
+      />
+      <CareqCard className="p-4 md:p-5">
+        <StaffQueueBoard role={role} />
+      </CareqCard>
+    </>
   );
 }

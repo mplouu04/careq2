@@ -7,6 +7,8 @@ import {
   assertDoctorAssignment,
   assertRoomAssignment,
   isAdmin,
+  DESK_ROLES,
+  hasRole,
 } from "@/lib/auth/permissions";
 import type { StaffSession } from "@/lib/auth/staff";
 import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
@@ -31,6 +33,26 @@ describe("CF-04A role permissions", () => {
   it("admin does not receive clinical queue transition rights", () => {
     expect(canTransitionQueue(session("admin"), "waiting", "called")).toBe(false);
     expect(rolesForQueueTransition("waiting", "called")).not.toContain("admin");
+  });
+
+  it("CF-08: admin is excluded from reception desk roles", () => {
+    expect(DESK_ROLES).toEqual(["receptionist"]);
+    expect(hasRole(session("admin"), DESK_ROLES)).toBe(false);
+    expect(hasRole(session("receptionist"), DESK_ROLES)).toBe(true);
+  });
+
+  it("CF-10: only doctors complete a visit", () => {
+    for (const from of ["called", "with_nurse", "ready_for_doctor", "with_doctor"] as const) {
+      expect(rolesForQueueTransition(from, "completed")).toEqual(["doctor"]);
+      expect(canTransitionQueue(session("nurse"), from, "completed")).toBe(false);
+      expect(canTransitionQueue(session("doctor"), from, "completed")).toBe(true);
+    }
+    const mig = fs.readFileSync(
+      path.join(ROOT, "supabase/migrations/1016_cf10_nurse_cannot_complete.sql"),
+      "utf8"
+    );
+    expect(mig).toMatch(/AND p_next_status = 'completed' THEN\s+v_allowed := v_role = 'doctor';/);
+    expect(mig).not.toMatch(/'completed' THEN\s+v_allowed := v_role IN \('nurse'/);
   });
 
   it("unauthorized roles fail closed for undefined transitions", () => {
@@ -78,7 +100,7 @@ describe("CF-04A credential hygiene", () => {
   it("service-role helpers are absent from client login/header files", () => {
     for (const rel of [
       "components/staff/LoginForm.tsx",
-      "components/layout/StaffHeader.tsx",
+      "components/layout/WorkspaceShell.tsx",
       "lib/supabase/client.ts",
       "lib/supabase/browser.ts",
     ]) {
@@ -95,6 +117,15 @@ describe("CF-04A credential hygiene", () => {
     );
     expect(mig).toMatch(/DROP TABLE IF EXISTS staff_sessions/);
     expect(mig).toMatch(/queue_transition_forbidden/);
+  });
+
+  it("CF-08 migration forbids admin on confirm_patient_arrival", () => {
+    const mig = fs.readFileSync(
+      path.join(ROOT, "supabase/migrations/1012_cf08_admin_desk_separation.sql"),
+      "utf8"
+    );
+    expect(mig).toMatch(/v_role IS DISTINCT FROM 'receptionist'/);
+    expect(mig).not.toMatch(/'receptionist',\s*'admin'/);
   });
 });
 

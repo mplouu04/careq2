@@ -25,7 +25,7 @@ export type PublicDisplayPayload = {
   updatedAt: string;
 };
 
-const ACTIVE = ["waiting", "called", "with_nurse", "with_doctor"] as const;
+const ACTIVE = ["waiting", "called", "with_nurse", "ready_for_doctor", "with_doctor"] as const;
 
 function mapRow(row: {
   ticket_code: string;
@@ -62,7 +62,10 @@ export async function getPublicDisplayPayload(): Promise<PublicDisplayPayload> {
 
   const rows = (data ?? []).map(mapRow);
   const called = rows.filter((r) =>
-    r.status === "called" || r.status === "with_nurse" || r.status === "with_doctor"
+    r.status === "called" ||
+    r.status === "with_nurse" ||
+    r.status === "ready_for_doctor" ||
+    r.status === "with_doctor"
   );
   const waiting = rows.filter((r) => r.status === "waiting").slice(0, 8);
   const recent = called

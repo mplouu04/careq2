@@ -3,10 +3,24 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { getPatientSession } from "@/lib/patient/session";
 import { assertPatientMutationOrigin, patientCorsHeaders } from "@/lib/patient/csrf";
-import { confirmArrival, signalPatientArrival } from "@/lib/visits/arrival";
+import {
+  confirmArrival,
+  listOpenArrivalSignals,
+  signalPatientArrival,
+} from "@/lib/visits/arrival";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+/** Desk: list unconsumed patient arrival signals. */
+export async function GET() {
+  const auth = await requireStaff(["receptionist"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const signals = await listOpenArrivalSignals();
+  return NextResponse.json({ signals });
+}
 
 function jsonCors(request: Request, body: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
@@ -86,7 +100,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const auth = await requireStaff(["admin", "receptionist"]);
+  const auth = await requireStaff(["receptionist"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

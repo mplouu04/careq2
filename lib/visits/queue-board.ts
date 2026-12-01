@@ -1,6 +1,6 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import type { StaffSession } from "@/lib/auth/staff";
-import { CLINICAL_ROLES, hasRole } from "@/lib/auth/permissions";
+import { hasRole } from "@/lib/auth/permissions";
 import { transitionQueueTicketAuthorized } from "@/lib/services/queue-transition.service";
 import type { QueueTicketStatus } from "@/types/database";
 
@@ -18,9 +18,11 @@ export type StaffQueueRow = {
   consultingDoctorId: string | null;
   appointmentId: string | null;
   calledAt: string | null;
+  assessingNurseId: string | null;
 };
 
-export async function listStaffQueueToday(): Promise<StaffQueueRow[]> {
+/** `assessedBy`: today's hand-offs assessed by that nurse (including completed visits) instead of the active queue. */
+export async function listStaffQueueToday(opts?: { assessedBy?: string }): Promise<StaffQueueRow[]> {
   const service = createServiceClient();
   const clinicDay = new Date().toLocaleString("en-CA", {
     timeZone: "Asia/Manila",
@@ -29,20 +31,25 @@ export async function listStaffQueueToday(): Promise<StaffQueueRow[]> {
     day: "2-digit",
   }).slice(0, 10);
 
-  const { data, error } = await service
+  let query = service
     .from("queue_tickets")
     .select(
       `id, ticket_code, sequence_no, status, called_at, visit_id,
        visits!inner(
          id, patient_id, appointment_id, assigned_doctor_staff_id, consulting_doctor_staff_id,
+         assessing_nurse_staff_id,
          patients!inner(first_name, last_name),
          clinic_services(name),
          appointments(preferred_doctor_staff_id)
        )`
     )
-    .eq("clinic_day", clinicDay)
-    .not("status", "in", "(completed,cancelled,no_show)")
-    .order("sequence_no", { ascending: true });
+    .eq("clinic_day", clinicDay);
+  query = opts?.assessedBy
+    ? query
+        .eq("visits.assessing_nurse_staff_id", opts.assessedBy)
+        .in("status", ["ready_for_doctor", "with_doctor", "completed"])
+    : query.not("status", "in", "(completed,cancelled,no_show)");
+  const { data, error } = await query.order("sequence_no", { ascending: true });
 
   if (error) throw error;
 
@@ -53,6 +60,7 @@ export async function listStaffQueueToday(): Promise<StaffQueueRow[]> {
       appointment_id: string | null;
       assigned_doctor_staff_id: string | null;
       consulting_doctor_staff_id: string | null;
+      assessing_nurse_staff_id: string | null;
       patients: { first_name: string; last_name: string };
       clinic_services: { name: string } | null;
       appointments: { preferred_doctor_staff_id: string | null } | null;
@@ -71,6 +79,7 @@ export async function listStaffQueueToday(): Promise<StaffQueueRow[]> {
       consultingDoctorId: visit.consulting_doctor_staff_id,
       appointmentId: visit.appointment_id,
       calledAt: row.called_at,
+      assessingNurseId: visit.assessing_nurse_staff_id,
     };
   });
 }
@@ -82,7 +91,8 @@ export async function callNextTicket(
   | { ok: true; ticketId: string }
   | { ok: false; error: string; status: number }
 > {
-  if (!hasRole(session, CLINICAL_ROLES)) {
+  // Call-next is nurse/doctor operational work; desk uses arrival + no-show, not call-next.
+  if (!hasRole(session, ["nurse", "doctor"])) {
     return { ok: false, error: "Forbidden", status: 403 };
   }
   const service = createServiceClient();
@@ -111,14 +121,20 @@ export async function progressTicket(
     roomId?: string | null;
   }
 ) {
-  const board = await listStaffQueueToday();
-  const row = board.find((t) => t.ticketId === input.ticketId);
+  // Targeted lookup — avoid reloading the full board on every transition.
+  const service = createServiceClient();
+  const { data: ticket } = await service
+    .from("queue_tickets")
+    .select("id, visits!inner(assigned_doctor_staff_id)")
+    .eq("id", input.ticketId)
+    .maybeSingle();
+  const visit = ticket?.visits as unknown as { assigned_doctor_staff_id: string | null } | null;
   return transitionQueueTicketAuthorized(session, {
     ticketId: input.ticketId,
     expectedStatus: input.expectedStatus,
     nextStatus: input.nextStatus,
     roomId: input.roomId,
-    assignedDoctorId: row?.assignedDoctorId,
+    assignedDoctorId: visit?.assigned_doctor_staff_id ?? null,
   });
 }
 

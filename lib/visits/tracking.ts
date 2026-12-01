@@ -14,6 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
   waiting: "Waiting",
   called: "Please come forward",
   with_nurse: "With the nurse",
+  ready_for_doctor: "Waiting for the doctor",
   with_doctor: "With the doctor",
   completed: "Visit complete",
   cancelled: "Cancelled",
@@ -119,6 +120,8 @@ export async function getPatientTrackPayload(
           : "Please come to the reception desk.";
       case "with_nurse":
         return "Stay with the nurse.";
+      case "ready_for_doctor":
+        return "Please wait nearby. The doctor will call you.";
       case "with_doctor":
         return "Stay with the doctor.";
       case "completed":

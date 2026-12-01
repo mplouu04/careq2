@@ -96,7 +96,9 @@ describe("CF-04E tracking and display", () => {
     expect(text).not.toMatch(/phone|email|date_of_birth|patient_id|appointment_id/i);
     for (const t of [...payload.called, ...payload.waiting, ...payload.recent]) {
       expect(Object.keys(t).sort()).toEqual([...PUBLIC_DISPLAY_FIELDS].sort());
-      expect(["waiting", "called", "with_nurse", "with_doctor"]).toContain(t.status);
+      expect(["waiting", "called", "with_nurse", "ready_for_doctor", "with_doctor"]).toContain(
+        t.status
+      );
     }
   });
 
@@ -107,6 +109,13 @@ describe("CF-04E tracking and display", () => {
     );
     expect(sql).toMatch(/q\.clinic_day = \(now\(\) AT TIME ZONE 'Asia\/Manila'\)::DATE/);
     expect(sql).toMatch(/q\.status IN \('waiting', 'called', 'with_nurse', 'with_doctor'\)/);
+    const cf09 = fs.readFileSync(
+      path.join(ROOT, "supabase/migrations/1015_cf09_nursing_assessments.sql"),
+      "utf8"
+    );
+    expect(cf09).toMatch(
+      /q\.status IN \('waiting', 'called', 'with_nurse', 'ready_for_doctor', 'with_doctor'\)/
+    );
   });
 
   it.skipIf(!run)("anonymous cannot select raw queue_tickets", async () => {

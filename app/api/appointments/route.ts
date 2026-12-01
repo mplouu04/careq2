@@ -6,6 +6,7 @@ import { assertPatientMutationOrigin, patientCorsHeaders } from "@/lib/patient/c
 import {
   bookAppointment,
   cancelAppointment,
+  listClinicAppointments,
   listPatientAppointments,
   rescheduleAppointment,
 } from "@/lib/appointments/booking";
@@ -48,13 +49,38 @@ const RescheduleSchema = z.object({
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
-/** Patient lists own appointments; staff lists for a patientId query. */
+const RangeSchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z
+    .enum(["pending", "confirmed", "arrived", "in_service", "completed", "cancelled", "no_show"])
+    .optional(),
+});
+
+/** Patient lists own appointments; staff lists for a patientId or a clinic date range. */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const patientIdParam = url.searchParams.get("patientId");
 
+  if (url.searchParams.has("from")) {
+    const auth = await requireStaff(["receptionist"]);
+    if ("error" in auth) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const parsed = RangeSchema.safeParse({
+      from: url.searchParams.get("from"),
+      to: url.searchParams.get("to") ?? url.searchParams.get("from"),
+      status: url.searchParams.get("status") || undefined,
+    });
+    if (!parsed.success || parsed.data.from > parsed.data.to) {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+    const appointments = await listClinicAppointments(parsed.data);
+    return NextResponse.json({ appointments });
+  }
+
   if (patientIdParam) {
-    const auth = await requireStaff(["admin", "receptionist"]);
+    const auth = await requireStaff(["receptionist"]);
     if ("error" in auth) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -94,7 +120,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
-    const staffAuth = await requireStaff(["admin", "receptionist"]);
+    const staffAuth = await requireStaff(["receptionist"]);
     if (!("error" in staffAuth)) {
       const result = await cancelAppointment({
         appointmentId: parsed.data.appointmentId,
@@ -130,7 +156,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
-    const staffAuth = await requireStaff(["admin", "receptionist"]);
+    const staffAuth = await requireStaff(["receptionist"]);
     if (!("error" in staffAuth)) {
       const result = await rescheduleAppointment({
         appointmentId: parsed.data.appointmentId,
@@ -172,7 +198,7 @@ export async function POST(request: Request) {
 
   // Staff-assisted booking
   if (parsed.data.patientId) {
-    const auth = await requireStaff(["admin", "receptionist"]);
+    const auth = await requireStaff(["receptionist"]);
     if ("error" in auth) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

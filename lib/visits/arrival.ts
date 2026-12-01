@@ -2,6 +2,47 @@ import { createServiceClient } from "@/lib/supabase/service";
 import type { StaffSession } from "@/lib/auth/staff";
 import { hasRole } from "@/lib/auth/permissions";
 
+export type OpenArrivalSignal = {
+  id: string;
+  patientId: string;
+  patientName: string;
+  appointmentId: string | null;
+  signaledAt: string;
+  note: string | null;
+};
+
+/** Unconsumed patient arrival signals for the desk (today, Manila). */
+export async function listOpenArrivalSignals(): Promise<OpenArrivalSignal[]> {
+  const service = createServiceClient();
+  const since = new Date();
+  since.setHours(since.getHours() - 18);
+  const { data, error } = await service
+    .from("patient_arrival_signals")
+    .select(
+      "id, patient_id, appointment_id, signaled_at, note, patients!inner(first_name, last_name)"
+    )
+    .is("consumed_at", null)
+    .gte("signaled_at", since.toISOString())
+    .order("signaled_at", { ascending: true })
+    .limit(40);
+  if (error) throw error;
+  // One row per patient (latest signal wins) so repeated taps don't flood the desk.
+  const byPatient = new Map<string, OpenArrivalSignal>();
+  for (const row of data ?? []) {
+    const p = row.patients as unknown as { first_name: string; last_name: string };
+    byPatient.delete(row.patient_id);
+    byPatient.set(row.patient_id, {
+      id: row.id,
+      patientId: row.patient_id,
+      patientName: `${p.first_name} ${p.last_name}`,
+      appointmentId: row.appointment_id,
+      signaledAt: row.signaled_at,
+      note: row.note,
+    });
+  }
+  return Array.from(byPatient.values());
+}
+
 export async function signalPatientArrival(params: {
   patientId: string;
   appointmentId?: string | null;
@@ -18,6 +59,18 @@ export async function signalPatientArrival(params: {
       return { ok: false, error: "Appointment not found.", status: 404 };
     }
   }
+
+  const since = new Date(Date.now() - 18 * 3_600_000).toISOString();
+  const { data: existing } = await service
+    .from("patient_arrival_signals")
+    .select("id")
+    .eq("patient_id", params.patientId)
+    .is("consumed_at", null)
+    .gte("signaled_at", since)
+    .order("signaled_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (existing) return { ok: true, signalId: existing.id };
 
   const { data, error } = await service
     .from("patient_arrival_signals")
@@ -53,7 +106,7 @@ export async function confirmArrival(params: {
     }
   | { ok: false; error: string; status: number }
 > {
-  if (!hasRole(params.staff, ["admin", "receptionist"])) {
+  if (!hasRole(params.staff, ["receptionist"])) {
     return { ok: false, error: "Forbidden", status: 403 };
   }
 

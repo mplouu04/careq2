@@ -38,7 +38,7 @@ export function LoginForm() {
       });
 
       const payload = (await res.json().catch(() => null)) as
-        | { error?: string; ok?: boolean }
+        | { error?: string; ok?: boolean; staff?: { role?: string } }
         | null;
 
       if (!res.ok) {
@@ -46,7 +46,12 @@ export function LoginForm() {
         return;
       }
 
-      router.push(redirect);
+      // CF-08: administrators land in /admin, not the reception desk.
+      const role = payload?.staff?.role;
+      const dest =
+        role === "admin" && !redirect.startsWith("/admin") ? "/admin" : redirect;
+
+      router.push(dest);
       router.refresh();
     } catch {
       setError("Unable to connect. Please check your connection and try again.");

@@ -9,6 +9,12 @@ export const CLINICAL_ROLES: readonly StaffRole[] = [
   "doctor",
 ] as const;
 
+/**
+ * Reception desk mutations (register, link-email, assisted book, arrival/ticket).
+ * CF-08: administrator configures the clinic and may view read-only ops; not desk work.
+ */
+export const DESK_ROLES: readonly StaffRole[] = ["receptionist"] as const;
+
 export function isAdmin(session: StaffSession): boolean {
   return session.staff.role === "admin";
 }
@@ -39,14 +45,18 @@ export function rolesForQueueTransition(
     return ["receptionist", "nurse", "doctor"];
   }
   if (from === "called" && to === "with_nurse") return ["nurse"];
-  if (from === "called" && to === "with_doctor") return ["doctor"];
-  if (from === "with_nurse" && to === "with_doctor") return ["nurse", "doctor"];
+  // with_nurse -> ready_for_doctor only via complete_nursing_assessment (atomic handoff).
+  if ((from === "called" || from === "ready_for_doctor") && to === "with_doctor") return ["doctor"];
   if (
-    (from === "called" || from === "with_nurse" || from === "with_doctor") &&
+    (from === "called" ||
+      from === "with_nurse" ||
+      from === "ready_for_doctor" ||
+      from === "with_doctor") &&
     to === "completed"
   ) {
-    return ["nurse", "doctor"];
+    return ["doctor"];
   }
+  if (from === "ready_for_doctor" && to === "cancelled") return ["nurse", "doctor"];
   if (
     (from === "waiting" ||
       from === "called" ||

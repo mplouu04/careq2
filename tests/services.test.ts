@@ -13,6 +13,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: () => ({
+    from: mockFrom,
+    rpc: mockRpc,
+  }),
+}));
+
 vi.mock("@/lib/audit", () => ({
   logAudit: vi.fn().mockResolvedValue(undefined),
 }));

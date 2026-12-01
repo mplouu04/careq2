@@ -118,7 +118,7 @@ export async function openSessionForVerifiedEmail(
   return { ok: true, patientId: patient.id, sessionToken };
 }
 
-const REGISTRATION_ROLES = ["admin", "receptionist"] as const;
+const REGISTRATION_ROLES = ["receptionist"] as const;
 
 /** Staff-assisted patient create. Email optional; no Auth account required. */
 export async function staffRegisterPatient(

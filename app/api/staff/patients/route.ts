@@ -16,7 +16,7 @@ const Schema = z.object({
 
 /** Staff-assisted registration — email and Auth account optional. */
 export async function POST(request: Request) {
-  const auth = await requireStaff(["admin", "receptionist"]);
+  const auth = await requireStaff(["receptionist"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
