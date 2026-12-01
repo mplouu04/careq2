@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "crypto";
 
 for (const file of [".env.local", ".env.local.staff"]) {
   const p = path.join(process.cwd(), file);
@@ -80,6 +81,34 @@ test.describe("Authenticated clinical workflow", () => {
     await expect(
       page.getByRole("button", { name: /confirm arrival and issue ticket/i })
     ).toBeVisible();
+  });
+
+  test("reception reviews a duplicate and confirms identity before selecting", async ({ page }) => {
+    await staffLogin(page, "fictional.reception@careq.local", password!);
+    const lastName = `Fictional ${randomUUID().slice(0, 8)}`;
+    const result = await page.request.post("/api/staff/patients", {
+      data: { firstName: "Desk", lastName, dateOfBirth: "1983-03-14" },
+    });
+    expect(result.ok()).toBe(true);
+    const { patientNumber }: { patientNumber: string } = await result.json();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/dashboard/patients");
+    await page.getByRole("button", { name: "Register new patient" }).click();
+    await page.getByLabel("First name").fill("Desk");
+    await page.getByLabel("Last name").fill(lastName);
+    await page.getByLabel("Date of birth").fill("1983-03-14");
+    await page.getByRole("button", { name: "Create patient" }).click();
+    await expect(page.getByLabel("Why is this a different patient?")).toBeVisible();
+    await expect(page.getByText(patientNumber, { exact: false })).toBeVisible();
+    await page.screenshot({ path: ".hallmark/screens/identity/reception-review-1440.png", fullPage: true });
+    await page.getByRole("button", { name: new RegExp(patientNumber) }).click();
+    await expect(page.getByRole("link", { name: "Book or manage appointments" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Confirm identity and select" }).click();
+    await expect(page.getByRole("link", { name: "Book or manage appointments" })).toBeVisible();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    await page.getByLabel("Find patient").fill(patientNumber);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("button", { name: new RegExp(patientNumber) })).toBeVisible();
   });
 
   test("nurse and doctor reach clinical queue without arrival desk", async ({ page }) => {

@@ -32,6 +32,7 @@ const RegisterSchema = z.object({
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   phoneE164: z.string().max(20).optional().nullable(),
   sex: z.string().max(20).optional().nullable(),
+  patientNumber: z.string().trim().regex(/^P-\d+$/i).optional(),
 });
 
 export async function POST(request: Request) {
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
     dateOfBirth: parsed.data.dateOfBirth,
     phoneE164: parsed.data.phoneE164,
     sex: parsed.data.sex,
+    patientNumber: parsed.data.patientNumber,
   });
 
   if (!result.ok) {

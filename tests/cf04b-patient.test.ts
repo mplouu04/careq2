@@ -32,6 +32,17 @@ import {
 } from "@/lib/patient/register";
 import { findLatestMailpitMessageTo, readMailpitMessage } from "@/lib/email/mailpit";
 import type { StaffSession } from "@/lib/auth/staff";
+import { createServiceClient } from "@/lib/supabase/service";
+import { generateToken, hashToken } from "@/lib/patient/crypto";
+
+async function seedProof(email: string) {
+  const token = generateToken();
+  const { error } = await createServiceClient().from("patient_email_proofs").insert({
+    email, token_hash: hashToken(token), expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  if (error) throw error;
+  return token;
+}
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -158,14 +169,11 @@ describe("CF-04B patient identity (local integration)", () => {
 
   it.skipIf(!run)("enumeration-resistant registration when email already linked", async () => {
     const email = `linked.${Date.now()}@careq.local`;
-    const staff = receptionSession();
-    const created = await staffRegisterPatient(staff, {
-      firstName: "Link",
-      lastName: "Test",
-      dateOfBirth: "1990-01-01",
-      email,
+    const { error } = await createServiceClient().from("patients").insert({
+      first_name: "Link", last_name: "Test", date_of_birth: "1990-01-01",
+      email, email_verified_at: new Date().toISOString(),
     });
-    expect(created.ok).toBe(true);
+    expect(error).toBeNull();
 
     await requestEmailVerification(email);
     await new Promise((r) => setTimeout(r, 400));
@@ -188,9 +196,8 @@ describe("CF-04B patient identity (local integration)", () => {
   it.skipIf(!run)("staff-assisted registration without email or online account", async () => {
     const result = await staffRegisterPatient(receptionSession(), {
       firstName: "Walk",
-      lastName: "In",
+      lastName: `In ${generateToken().slice(0, 8)}`,
       dateOfBirth: "1985-05-05",
-      phoneE164: "+639171110000",
     });
     expect(result.ok).toBe(true);
   });
@@ -216,19 +223,19 @@ describe("CF-04B patient identity (local integration)", () => {
     if (!result.ok) expect(result.status).toBe(403);
   });
 
-  it.skipIf(!run)("staff link + verified email opens portal session path", async () => {
+  it.skipIf(!run)("staff linkage stays closed without a policy and original verified email still opens the same record", async () => {
     const email = `portal.${Date.now()}@careq.local`;
     const staff = receptionSession();
-    const created = await staffRegisterPatient(staff, {
+    const created = await registerPatientWithEmailProof(await seedProof(email), {
       firstName: "Portal",
-      lastName: "User",
+      lastName: `User ${generateToken().slice(0, 8)}`,
       dateOfBirth: "1992-03-03",
     });
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    const linked = await staffLinkPatientEmail(staff, created.patientId, email);
-    expect(linked.ok).toBe(true);
+    const linked = await staffLinkPatientEmail(staff);
+    expect(linked).toMatchObject({ ok: false, status: 403 });
 
     await requestEmailVerification(email);
     await new Promise((r) => setTimeout(r, 400));
@@ -240,7 +247,49 @@ describe("CF-04B patient identity (local integration)", () => {
     if (!confirmed.ok) return;
 
     const opened = await openSessionForVerifiedEmail(confirmed.proofToken);
-    expect(opened.ok).toBe(true);
+    expect(opened).toMatchObject({ ok: true, patientId: created.patientId });
+  });
+
+  it.skipIf(!run)("compares normalized identity without claiming a match or revealing identifying details", async () => {
+    const suffix = generateToken().slice(0, 8);
+    const staff = receptionSession();
+    const dob = "1984-01-17";
+    const phone = "+639" + String(crypto.getRandomValues(new Uint32Array(1))[0]).padStart(9, "0").slice(-9);
+    const walkIn = { firstName: "Fictional", lastName: `De Leon ${suffix}`, dateOfBirth: dob, phoneE164: phone };
+    const created = await staffRegisterPatient(staff, walkIn);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { data, error } = await createServiceClient().from("patients").select("patient_number")
+      .eq("id", created.patientId).single();
+    expect(error).toBeNull();
+    expect(data?.patient_number).toMatch(/^P-\d+$/);
+
+    const attempt = (kind: string, input: typeof walkIn & { patientNumber?: string }) =>
+      seedProof(`${kind}.${suffix}@careq.local`).then((proof) => registerPatientWithEmailProof(proof, input));
+    const sameName = await attempt("name", { ...walkIn, firstName: "FICTIONAL", lastName: `de   leon ${suffix}`, phoneE164: "" });
+    expect(sameName).toMatchObject({ ok: false, status: 409 });
+    expect(await attempt("phone", { ...walkIn, lastName: "Another", phoneE164: "0" + phone.slice(3) })).toEqual(sameName);
+    expect(await attempt("number", { ...walkIn, lastName: "Different", dateOfBirth: "1987-01-17", phoneE164: "", patientNumber: data?.patient_number })).toEqual(sameName);
+    expect(JSON.stringify(sameName)).not.toContain(created.patientId);
+    expect(await attempt("shared", { ...walkIn, dateOfBirth: "1988-01-17" })).toMatchObject({ ok: true });
+    expect(await attempt("similar", { ...walkIn, lastName: `De Leno ${suffix}`, phoneE164: "" })).toMatchObject({ ok: true });
+    const update = await createServiceClient().from("patients").update({ patient_number: "P-0" }).eq("id", created.patientId);
+    expect(update.error?.message).toBe("patient_number_is_immutable");
+  });
+
+  it.skipIf(!run)("serializes different-email submissions and records staff review idempotently", async () => {
+    const suffix = generateToken().slice(0, 8);
+    const input = { firstName: "Fictional", lastName: `Concurrent ${suffix}`, dateOfBirth: "1980-02-09" };
+    const proofs = await Promise.all(["first", "second"].map((key) => seedProof(`${key}.${suffix}@careq.local`)));
+    const results = await Promise.all(proofs.map((proof) => registerPatientWithEmailProof(proof, input)));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toMatchObject([{ status: 409 }]);
+    const staff = receptionSession();
+    expect(await staffRegisterPatient(staff, input)).toMatchObject({ ok: false, status: 409 });
+    const reviewed = { ...input, requestId: crypto.randomUUID(), reviewReason: "Confirmed two different patients in person" };
+    const [first, second] = await Promise.all([staffRegisterPatient(staff, reviewed), staffRegisterPatient(staff, reviewed)]);
+    expect(first.ok).toBe(true);
+    expect(first).toEqual(second);
   });
 
   it.skipIf(!run)("patient and staff auth remain separate tables/clients", async () => {

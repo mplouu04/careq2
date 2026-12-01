@@ -23,6 +23,10 @@ Legacy migrations are preserved in Git history and archived at:
 13. `1017_cf11_doctor_consultation_authorization.sql` - assigned-doctor queue eligibility and consultation completion
 14. `1018_public_display_room_destinations.sql` - public display destinations use active rooms
 15. `1019_clinic_branding.sql` - editable branding on the single clinic settings row
+16. `1020_scope_public_schema_grants.sql` - restrict direct browser-role access to public-schema relations and RPCs
+17. `1021_serialize_patient_reservations.sql` - serialize the same patient's booking writes across overlapping capacity slots
+18. `1022_own_appointment_idempotency.sql` - bind booking retries to the original patient and reservation and serialize matching keys
+19. `1023_patient_identity.sql` - permanent patient numbers, transactional duplicate review and verified portal sessions
 
 ## Local fictional fixtures
 
@@ -36,5 +40,7 @@ Do not place fictional fixtures in production migrations.
 ## Notes
 
 - Do not apply archived legacy migrations together with CF-03 baseline files.
+- Version `1004` is absent from both the active chain and local migration history.
+- Server routes use `service_role` for application database access. For new privileged RPCs, explicitly revoke execution from `PUBLIC`, `anon` and `authenticated` in the migration.
 - Do not run this chain against unverified hosted Supabase projects.
 - This baseline is intentionally not backward-compatible with legacy `checkins`-first contracts.

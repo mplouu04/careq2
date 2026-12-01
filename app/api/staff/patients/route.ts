@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { staffRegisterPatient } from "@/lib/patient/register";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ const Schema = z.object({
   phoneE164: z.string().max(20).optional().nullable(),
   email: z.string().email().max(320).optional().nullable(),
   sex: z.string().max(20).optional().nullable(),
+  patientNumber: z.string().trim().regex(/^P-\d+$/i).optional(),
+  reviewReason: z.string().trim().min(5).max(250).optional(),
+  requestId: z.string().uuid().optional(),
 });
 
 /** Staff-assisted registration — email and Auth account optional. */
@@ -33,18 +37,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid patient details." }, { status: 400 });
   }
 
-  const result = await staffRegisterPatient(auth.session, {
-    firstName: parsed.data.firstName,
-    lastName: parsed.data.lastName,
-    dateOfBirth: parsed.data.dateOfBirth,
-    phoneE164: parsed.data.phoneE164,
-    email: parsed.data.email,
-    sex: parsed.data.sex,
-  });
+  const result = await staffRegisterPatient(auth.session, parsed.data);
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return NextResponse.json({ ok: true, patientId: result.patientId });
+  const { data } = await createServiceClient().from("patients").select("patient_number")
+    .eq("id", result.patientId).single();
+  return NextResponse.json({ ok: true, patientId: result.patientId, patientNumber: data?.patient_number });
 }

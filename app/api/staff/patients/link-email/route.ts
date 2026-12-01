@@ -29,15 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const result = await staffLinkPatientEmail(
-    auth.session,
-    parsed.data.patientId,
-    parsed.data.email
-  );
+  const result = await staffLinkPatientEmail(auth.session);
 
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ error: result.error }, { status: result.status });
 }

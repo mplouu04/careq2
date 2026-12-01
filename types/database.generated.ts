@@ -695,6 +695,7 @@ export type Database = {
           first_name: string
           id: string
           last_name: string
+          patient_number: string
           phone_e164: string | null
           phone_last4: string | null
           sex: string | null
@@ -712,6 +713,7 @@ export type Database = {
           first_name: string
           id?: string
           last_name: string
+          patient_number?: string
           phone_e164?: string | null
           phone_last4?: never
           sex?: string | null
@@ -728,6 +730,7 @@ export type Database = {
           first_name?: string
           id?: string
           last_name?: string
+          patient_number?: string
           phone_e164?: string | null
           phone_last4?: never
           sex?: string | null
@@ -1195,9 +1198,40 @@ export type Database = {
         }
         Returns: string
       }
+      resolve_patient_identity: {
+        Args: {
+          p_birth?: string
+          p_first_name?: string
+          p_last_name?: string
+          p_open_only?: boolean
+          p_patient_number?: string
+          p_phone?: string
+          p_proof_hash?: string
+          p_request_id?: string
+          p_review_reason?: string
+          p_session_hash?: string
+          p_sex?: string
+          p_staff_id?: string
+        }
+        Returns: {
+          outcome: string
+          patient_id: string
+        }[]
+      }
       save_nursing_assessment_draft: {
         Args: { p_fields: Json; p_staff_id: string; p_visit_id: string }
         Returns: string
+      }
+      search_patient_identity: {
+        Args: { p_query: string; p_staff_id: string }
+        Returns: {
+          date_of_birth: string
+          first_name: string
+          id: string
+          last_name: string
+          patient_number: string
+          phone_last4: string
+        }[]
       }
       transition_queue_ticket: {
         Args: {

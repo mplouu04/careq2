@@ -59,7 +59,7 @@ describe("CF-04D Mailpit OTP → book (local)", () => {
 
     const registered = await registerPatientWithEmailProof(confirmed.proofToken, {
       firstName: "Otp",
-      lastName: "Booker",
+      lastName: `Booker ${email.split("@")[0]}`,
       dateOfBirth: "1993-08-08",
     });
     expect(registered.ok).toBe(true);

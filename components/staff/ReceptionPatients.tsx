@@ -18,14 +18,17 @@ export function ReceptionPatients() {
       <div>
         <h1 className="text-headline-md text-foreground">Patients</h1>
         <p className="mt-1 text-body-sm text-muted-foreground">
-          Search by name or phone. Register at the desk without an email.
+          Search by patient number, name or phone. Register at the desk without an email.
         </p>
       </div>
       <CareqCard className="max-w-xl space-y-5 p-4 md:p-6">
         <StaffPatientPicker
           selectedId={patient?.id ?? ""}
           selectedLabel={patient?.label ?? ""}
-          onSelect={(p: StaffPatientHit) => setPatient({ id: p.id, label: `${p.name} · ${p.dateOfBirth}` })}
+          onSelect={(p: StaffPatientHit) => setPatient({
+            id: p.id,
+            label: p.patientNumber ? `${p.name} (${p.patientNumber})` : p.name,
+          })}
           onClear={() => setPatient(null)}
         />
         {patient && (

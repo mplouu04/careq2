@@ -7,7 +7,7 @@ import { CareqButton, FormField, FormError, FormInput } from "@/components/careq
 import { Button, buttonVariants } from "@/components/ui/button";
 import { safePatientReturnTo } from "@/lib/patient/return-to";
 
-type Step = "email" | "code" | "register" | "done";
+type Step = "email" | "code" | "register" | "recovery" | "done";
 
 const patientHeaders = {
   "Content-Type": "application/json",
@@ -31,6 +31,7 @@ export function PatientVerifyFlow() {
   const [lastName, setLastName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [phone, setPhone] = useState("");
+  const [patientNumber, setPatientNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -100,6 +101,11 @@ export function PatientVerifyFlow() {
         setInfo("You are signed in.");
         return;
       }
+      if (openRes.status !== 404) {
+        const failure = (await openRes.json().catch(() => null)) as { error?: string } | null;
+        setError(failure?.error ?? "Unable to continue. Try again.");
+        return;
+      }
       setStep("register");
       setInfo("Email verified. Create your clinic profile to continue.");
     } catch {
@@ -123,10 +129,16 @@ export function PatientVerifyFlow() {
           lastName,
           dateOfBirth,
           phoneE164: phone || null,
+          patientNumber: patientNumber.trim() || undefined,
         }),
       });
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
+        if (res.status === 409) {
+          setStep("recovery");
+          setInfo(null);
+          return;
+        }
         setError(body?.error ?? "Unable to complete registration.");
         return;
       }
@@ -307,11 +319,36 @@ export function PatientVerifyFlow() {
               />
             )}
           </FormField>
+          <FormField id="patientNumber" label="Patient number (optional)" hint="Enter it if reception has already given you one.">
+            {(field) => (
+              <FormInput {...field} value={patientNumber} pattern="[Pp]-[0-9]+" maxLength={22}
+                onChange={(e) => setPatientNumber(e.target.value)} />
+            )}
+          </FormField>
           <CareqButton type="submit" disabled={loading} className="w-full">
             {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Create profile
           </CareqButton>
         </form>
+      )}
+
+      {step === "recovery" && (
+        <section aria-labelledby="identity-help" className="space-y-3">
+          <h2 id="identity-help" className="text-title-md" tabIndex={-1} ref={(node) => node?.focus()}>
+            Get help with your clinic profile
+          </h2>
+          <p className="text-body-sm text-muted-foreground">
+            Try the email you used before. Reception can help if you have a new email or cannot access your old one.
+          </p>
+          <Button type="button" variant="outline" onClick={() => {
+            setEmail("");
+            setCode("");
+            setStep("email");
+          }}>
+            Use previous email
+          </Button>
+          <p><a href="/#help-heading" className="text-primary underline">Get help from reception</a></p>
+        </section>
       )}
 
       {step === "done" && (

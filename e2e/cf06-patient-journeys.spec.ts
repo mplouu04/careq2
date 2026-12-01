@@ -204,7 +204,7 @@ test.describe("CF-06 patient journeys", () => {
     await expect(create.or(continueLink)).toBeVisible({ timeout: 20_000 });
     if (await create.isVisible()) {
       await page.getByLabel(/^first name/i).fill("Casey");
-      await page.getByLabel(/^last name/i).fill("Fictional");
+      await page.getByLabel(/^last name/i).fill(`Fictional ${randomUUID().slice(0, 8)}`);
       await page.getByLabel(/date of birth/i).fill("1991-05-05");
       await Promise.all([
         page.waitForResponse(
@@ -223,6 +223,33 @@ test.describe("CF-06 patient journeys", () => {
     });
     await expect(page.getByText(/not reserved yet/i)).toHaveCount(0);
     await ctx.close();
+  });
+
+  test("walk-in match presents neutral recovery after email OTP", async ({ page }) => {
+    const suffix = randomUUID().slice(0, 8);
+    const lastName = `Fictional ${suffix}`;
+    const email = `recovery.${suffix}@careq.local`;
+    const { error } = await db().from("patients").insert({
+      first_name: "Walkin", last_name: lastName, date_of_birth: "1982-02-12",
+    });
+    expect(error).toBeNull();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/patient/verify?next=/patient/book");
+    await page.locator("#patientEmail").fill(email);
+    await page.getByRole("button", { name: /send code/i }).click();
+    await expect(page.locator("#patientCode")).toBeVisible();
+    await page.locator("#patientCode").fill(await waitMailpitCode(email));
+    await page.getByRole("button", { name: /verify code/i }).click();
+    await page.getByLabel(/^first name/i).fill("Walkin");
+    await page.getByLabel(/^last name/i).fill(lastName);
+    await page.getByLabel(/date of birth/i).fill("1982-02-12");
+    await page.getByRole("button", { name: "Create profile" }).click();
+    const recovery = page.getByRole("heading", { name: "Get help with your clinic profile" });
+    await expect(recovery).toBeFocused();
+    await expect(page.getByText(lastName, { exact: false })).toHaveCount(0);
+    await page.screenshot({ path: ".hallmark/screens/identity/patient-recovery-390.png", fullPage: true });
+    await page.getByRole("button", { name: "Use previous email" }).click();
+    await expect(page.locator("#patientEmail")).toHaveValue("");
   });
 
   test("authenticated book, cancel, reschedule, arrival signal without ticket", async ({
