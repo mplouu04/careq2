@@ -56,7 +56,11 @@ export const STAFF_SHELL: Record<StaffRole, StaffShellConfig> = {
     nav: [
       {
         id: "consult",
-        items: [{ href: "/dashboard", label: "Consultation", matchPrefixes: ["/dashboard/assessments/"] }],
+        items: [
+          { href: "/dashboard", label: "Doctor station" },
+          { href: "/dashboard/consultation-queue", label: "Consultation queue", matchPrefixes: ["/dashboard/assessments/"] },
+          { href: "/dashboard/visit-history", label: "Visit history" },
+        ],
       },
     ],
   },

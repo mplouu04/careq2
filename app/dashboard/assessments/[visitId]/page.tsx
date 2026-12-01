@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { getStaffSession } from "@/lib/auth";
 import { PageHeader, StatusBadge, type QueueStatusVariant } from "@/components/careq";
 import { AssessmentWorkspace } from "@/components/staff/AssessmentWorkspace";
+import { AssessmentSummary } from "@/components/staff/AssessmentSummary";
+import { ConsultationAction } from "@/components/staff/ConsultationAction";
 import { getAssessment } from "@/lib/visits/assessment";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -28,14 +30,14 @@ function ageYears(dob: string | null) {
 async function patientContext(visitId: string) {
   const { data } = await createServiceClient()
     .from("visits")
-    .select("patients!inner(first_name, last_name, date_of_birth, sex), clinic_services(name), queue_tickets(ticket_code, status)")
+    .select("patients!inner(first_name, last_name, date_of_birth, sex), clinic_services(name), queue_tickets(id, ticket_code, status)")
     .eq("id", visitId)
     .maybeSingle();
   if (!data) return null;
   const row = data as unknown as {
     patients: { first_name: string; last_name: string; date_of_birth: string | null; sex: string | null };
     clinic_services: { name: string } | null;
-    queue_tickets: { ticket_code: string; status: string } | null;
+    queue_tickets: { id: string; ticket_code: string; status: string } | null;
   };
   const ticket = row.queue_tickets;
   return {
@@ -44,6 +46,7 @@ async function patientContext(visitId: string) {
     sex: row.patients.sex,
     service: row.clinic_services?.name ?? "Visit",
     ticketCode: ticket?.ticket_code ?? null,
+    ticketId: ticket?.id ?? null,
     status: ticket ? STATUS[ticket.status] : undefined,
   };
 }
@@ -65,14 +68,14 @@ export default async function AssessmentPage({ params }: { params: { visitId: st
   return (
     <>
       <PageHeader
-        title={role === "nurse" ? "Nursing assessment" : "Assessment review"}
+        title={role === "nurse" ? "Nursing assessment" : "Consultation"}
         subtitle={
           role === "nurse"
             ? "Record what you measured. Leave anything not taken blank."
-            : "Read-only nursing record for this visit. No automated interpretation is applied."
+            : undefined
         }
-        backHref="/dashboard"
-        backLabel={role === "nurse" ? "Back to nurse station" : "Back to consultation"}
+        backHref={role === "nurse" ? "/dashboard" : assessment.data.ticket_status === "completed" ? "/dashboard/visit-history" : "/dashboard/consultation-queue"}
+        backLabel={role === "nurse" ? "Back to nurse station" : assessment.data.ticket_status === "completed" ? "Back to visit history" : "Back to consultation queue"}
         className="mb-4"
       />
       <section
@@ -91,7 +94,20 @@ export default async function AssessmentPage({ params }: { params: { visitId: st
         <span className="text-body-sm text-muted-foreground">{ctx.service}</span>
         {ctx.status && <StatusBadge status={ctx.status.variant} label={ctx.status.label} />}
       </section>
-      <AssessmentWorkspace key={assessment.data.visit_id} initial={assessment.data} />
+      {role === "nurse" ? (
+        <AssessmentWorkspace key={assessment.data.visit_id} initial={assessment.data} />
+      ) : (
+        <div className="space-y-4">
+          {ctx.ticketId && (
+            <ConsultationAction key={`${ctx.ticketId}:${assessment.data.ticket_status}`} ticketId={ctx.ticketId} status={assessment.data.ticket_status} />
+          )}
+          <div className="rounded-lg border border-border bg-card p-4 md:p-6">
+            {assessment.data.assessment?.status === "completed" ? (
+              <AssessmentSummary a={assessment.data.assessment} />
+            ) : <p className="text-body-md text-muted-foreground">No completed nursing assessment is available for this visit.</p>}
+          </div>
+        </div>
+      )}
     </>
   );
 }

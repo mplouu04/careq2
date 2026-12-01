@@ -143,7 +143,7 @@ test.describe("CF-07 staff workspaces", () => {
     await expect(page.getByRole("heading", { name: /nurse station/i })).toBeVisible();
 
     await login(page, "fictional.doctor@careq.local");
-    await expect(page.getByRole("heading", { name: /consultation/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Doctor station", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: /arrival/i })).toHaveCount(0);
   });
 

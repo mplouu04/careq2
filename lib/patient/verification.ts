@@ -1,3 +1,4 @@
+import { getClinicPublicInfo } from "@/lib/clinic-public";
 import { createServiceClient } from "@/lib/supabase/service";
 import { sendViaMailpit } from "@/lib/email/mailpit";
 import { getEnvSafe } from "@/lib/env";
@@ -21,11 +22,12 @@ export type GenericResult =
   | { ok: false; error: string; status: number };
 
 async function deliverCode(email: string, code: string): Promise<GenericResult> {
+  const clinic = await getClinicPublicInfo();
   if (isLocalCareqCleanSupabase()) {
     const local = await sendViaMailpit({
       to: email,
-      subject: "Your CareQ verification code",
-      text: `Your verification code is ${code}. It expires in 10 minutes.`,
+      subject: `Your CareQ verification code for ${clinic.name}`,
+      text: `Your verification code for ${clinic.name} is ${code}. It expires in 10 minutes.`,
     });
     if (local.ok) return { ok: true };
     return { ok: false, error: "Unable to send verification email.", status: 503 };
@@ -39,7 +41,8 @@ async function deliverCode(email: string, code: string): Promise<GenericResult> 
   const sent = await sendEmailVerificationCode({
     to: email,
     code,
-    clinicName: env.CLINIC_NAME ?? "Your Clinic",
+    clinicName: clinic.name,
+    clinicEmail: clinic.email,
   });
   if (!sent.ok) {
     return { ok: false, error: "Unable to send verification email.", status: 503 };

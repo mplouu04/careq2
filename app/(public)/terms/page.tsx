@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   description: "Terms for using CAREQ clinic registration, booking, and queue check-in.",
 };
 
-export default function TermsPage() {
-  const clinic = getClinicPublicInfo();
+export default async function TermsPage() {
+  const clinic = await getClinicPublicInfo();
 
   return (
     <LegalPageShell title="Terms of Use" updated="8 September 2026">

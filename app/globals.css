@@ -53,18 +53,16 @@
     --dur-short: 200ms;
   }
 
-  /* Waiting-room TV: dark, high contrast, read from across a room. */
+  /* Waiting-room display palette is scoped to its routes. */
   .theme-display {
-    --background: 192 30% 8%;
-    --foreground: 180 20% 96%;
-    --card: 192 26% 13%;
-    --card-foreground: 180 20% 96%;
-    --muted: 192 22% 17%;
-    --muted-foreground: 190 12% 74%;
-    --border: 192 18% 24%;
-    --primary: 184 76% 28%;
-    --accent: 182 50% 70%;
-    --accent-foreground: 192 30% 8%;
+    --background: 210.000 22.222% 96.471%;
+    --foreground: 206.341 50.617% 15.882%;
+    --card: 0.000 0.000% 100.000%;
+    --muted-foreground: 210.909 16.751% 38.627%;
+    --border: 205.000 20.690% 88.627%;
+    --primary: 183.371 65.926% 26.471%;
+    --card-foreground: var(--foreground);
+    --ring: var(--primary);
   }
 }
 
@@ -83,9 +81,6 @@
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
-  }
-  .theme-display :where(a, button, [tabindex]):focus-visible {
-    outline-color: hsl(var(--accent));
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -109,5 +104,132 @@
   }
   .careq-navbar {
     @apply border-b border-border bg-card;
+  }
+}
+
+@layer components {
+  .display-frame {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 1.5em;
+    width: min(100%, 92em);
+    min-height: 100vh;
+    min-height: 100svh;
+    margin-inline: auto;
+    padding: 1.4em 2em;
+    font-size: clamp(1rem, min(1.25vw, 2.22svh), 3rem);
+  }
+
+  .display-header,
+  .display-heading,
+  .display-rotation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35em 1em;
+  }
+
+  .display-header {
+    justify-content: space-between;
+    border-bottom: 1px solid hsl(var(--border));
+    padding-bottom: 0.8em;
+  }
+
+  .display-heading h1 { font-size: 1.4em; text-wrap: balance; }
+  .display-header > p,
+  .display-footer { font-size: 0.95em; }
+
+  .display-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 2em;
+  }
+
+  .display-board[data-live="false"] { grid-template-columns: minmax(0, 1fr); }
+
+  .display-call {
+    display: grid;
+    align-content: center;
+    padding: 2em 2.4em;
+    border-radius: var(--radius);
+  }
+
+  .display-section-heading {
+    font-size: 1.35em;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  .display-ticket {
+    margin-block: 0.08em;
+    font-size: 7em;
+    line-height: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .display-destination {
+    font-size: 2em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .display-empty { margin-top: 0.8em; font-size: 1.7em; }
+  .display-note { margin-top: 0.45em; }
+
+  .display-worklist {
+    display: grid;
+    align-content: center;
+    gap: 1.25em;
+  }
+
+  .display-other-calls,
+  .display-waiting {
+    display: grid;
+    gap: 0 1em;
+    margin-top: 0.45em;
+  }
+
+  .display-other-calls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .display-waiting {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 1.2em;
+  }
+
+  .display-other-calls li,
+  .display-waiting li {
+    border-top: 1px solid hsl(var(--border));
+    padding-block: 0.3em;
+    overflow-wrap: anywhere;
+  }
+
+  .display-other-calls li { line-height: 1.2; }
+  .display-other-ticket { margin-bottom: 0.15em; font-size: 1.45em; }
+
+  @media (min-width: 48rem) {
+    .display-destination[data-long="true"] { font-size: 1.4em; }
+    .display-other-calls [data-long="true"] { font-size: 0.85em; }
+  }
+
+  .display-rotation {
+    justify-content: space-between;
+    font-size: 0.85em;
+  }
+
+  .display-rotation button { min-block-size: 2.75rem; }
+  .display-rotation button:active { color: hsl(var(--foreground)); }
+
+  .display-footer {
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 0.8em;
+  }
+
+  @media (max-width: 47.99rem) {
+    .display-frame { gap: 1rem; padding: 1rem; }
+    .display-board { grid-template-columns: minmax(0, 1fr); gap: 1.3em; }
+    .display-call { padding: 1.35em; }
+    .display-ticket { font-size: clamp(3.5rem, 13vw, 6rem); }
+    .display-destination { font-size: 1.4em; }
+    .display-waiting { font-size: 1em; }
   }
 }

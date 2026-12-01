@@ -1,3 +1,4 @@
+import { getClinicPublicInfo } from "@/lib/clinic-public";
 import { formatInTimeZone } from "date-fns-tz";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CHECKIN_TYPE, TIMEZONE } from "@/lib/constants";
@@ -47,8 +48,7 @@ export async function sendTomorrowAppointmentReminders() {
   const supabase = createAdminClient();
   const tomorrow = addClinicDays(getClinicTodayYmd(), 1);
   const env = getEnvSafe();
-  const clinicName = env?.CLINIC_NAME ?? "Your Clinic";
-  const clinicAddress = env?.CLINIC_ADDRESS ?? "See clinic website for directions";
+  const clinic = await getClinicPublicInfo();
   const appUrl = env?.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
   const { data: appointments, error } = await supabase
@@ -106,8 +106,10 @@ export async function sendTomorrowAppointmentReminders() {
           appointmentDate,
           appointmentTime,
           doctorName,
-          clinicName,
-          clinicAddress,
+          clinicName: clinic.name,
+          clinicAddress: clinic.address,
+          clinicPhone: clinic.phone,
+          clinicEmail: clinic.email,
           statusUrl: `${appUrl}/status/${encodeURIComponent(row.reference_number)}`,
         });
 

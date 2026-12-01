@@ -20,6 +20,9 @@ Legacy migrations are preserved in Git history and archived at:
 10. `1014_cf09_ready_for_doctor_status.sql` - queue status for assessment handoff
 11. `1015_cf09_nursing_assessments.sql` - nursing assessments, assignment checks, audit records, and atomic handoff
 12. `1016_cf10_nurse_cannot_complete.sql` - doctor-only visit completion
+13. `1017_cf11_doctor_consultation_authorization.sql` - assigned-doctor queue eligibility and consultation completion
+14. `1018_public_display_room_destinations.sql` - public display destinations use active rooms
+15. `1019_clinic_branding.sql` - editable branding on the single clinic settings row
 
 ## Local fictional fixtures
 

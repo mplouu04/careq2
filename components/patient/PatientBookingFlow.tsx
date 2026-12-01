@@ -14,6 +14,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { ClinicPublicInfo } from "@/lib/clinic-public";
 
 type Service = { id: string; code: string; name: string };
 type Slot = {
@@ -44,7 +45,7 @@ function formatDate(ymd: string) {
  * Clinic-first booking: browse availability without a session; verify before reserve.
  * Draft service/date/slot survive verification via URL params (validated server-side on return).
  */
-export function PatientBookingFlow() {
+export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, "name" | "address" | "phone" | "email"> }) {
   const search = useSearchParams();
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
@@ -201,6 +202,10 @@ export function PatientBookingFlow() {
           <CheckCircle2 aria-hidden />
           <AlertDescription>
             <span className="block font-medium text-foreground">Appointment booked</span>
+            <span className="block">{clinic.name}</span>
+            {clinic.address && <span className="block">{clinic.address}</span>}
+            {clinic.phone && <a className="block underline" href={`tel:${clinic.phone.replace(/[^\d+]/g, "")}`}>{clinic.phone}</a>}
+            {clinic.email && <a className="block break-all underline" href={`mailto:${clinic.email}`}>{clinic.email}</a>}
             <span className="block">
               {confirmation.serviceName}
               {confirmation.startsAt

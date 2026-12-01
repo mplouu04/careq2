@@ -12,6 +12,7 @@ type Options = {
   /** Pause polling while document.hidden (still refresh on resume). */
   pauseWhenHidden?: boolean;
   enabled?: boolean;
+  requestTimeoutMs?: number;
 };
 
 /**
@@ -32,6 +33,7 @@ export function useBoundedPoll<T>(
   const maxBackoffMs = options?.maxBackoffMs ?? 30_000;
   const pauseWhenHidden = options?.pauseWhenHidden ?? true;
   const enabled = options?.enabled ?? true;
+  const requestTimeoutMs = options?.requestTimeoutMs;
 
   const [data, setData] = useState<T | null>(null);
   const [connection, setConnection] = useState<PollConnection>("connecting");
@@ -84,6 +86,11 @@ export function useBoundedPoll<T>(
     const gen = ++generationRef.current;
 
     setRequestCount((n) => n + 1);
+    let timedOut = false;
+    const deadline = requestTimeoutMs && setTimeout(() => {
+      timedOut = true;
+      ac.abort();
+    }, requestTimeoutMs);
     try {
       const res = await fetch(url, {
         signal: ac.signal,
@@ -103,7 +110,7 @@ export function useBoundedPoll<T>(
       backoffRef.current = intervalMs;
       schedule(intervalMs);
     } catch (e) {
-      if (!mounted.current || (e instanceof DOMException && e.name === "AbortError")) {
+      if (!mounted.current || (!timedOut && e instanceof DOMException && e.name === "AbortError")) {
         return;
       }
       if (gen !== generationRef.current) return;
@@ -113,6 +120,7 @@ export function useBoundedPoll<T>(
       backoffRef.current = Math.min(maxBackoffMs, backoffRef.current * 2);
       schedule(backoffRef.current);
     } finally {
+      if (deadline) clearTimeout(deadline);
       inFlight.current = false;
     }
   };

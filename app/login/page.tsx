@@ -24,12 +24,6 @@ export default function LoginPage() {
               <LoginForm />
             </Suspense>
           </CareqCard>
-          <p className="mt-6 text-body-sm text-muted-foreground">
-            Patient?{" "}
-            <Link href="/" className="text-primary underline underline-offset-4">
-              Go to patient services
-            </Link>
-          </p>
         </div>
       </main>
     </div>

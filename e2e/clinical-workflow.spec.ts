@@ -92,7 +92,8 @@ test.describe("Authenticated clinical workflow", () => {
     });
 
     await staffLogin(page, "fictional.doctor@careq.local", password!);
-    await expect(page.getByRole("heading", { name: /consultation/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Doctor station", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Consultation queue", exact: true }).click();
     await expect(page.getByText(/loading queue/i)).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByRole("button", { name: /call next/i })).toBeVisible({
       timeout: 30_000,

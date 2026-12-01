@@ -19,10 +19,11 @@ export type StaffQueueRow = {
   appointmentId: string | null;
   calledAt: string | null;
   assessingNurseId: string | null;
+  assessmentAvailable?: boolean;
 };
 
 /** `assessedBy`: today's hand-offs assessed by that nurse (including completed visits) instead of the active queue. */
-export async function listStaffQueueToday(opts?: { assessedBy?: string }): Promise<StaffQueueRow[]> {
+export async function listStaffQueueToday(opts?: { assessedBy?: string; doctorId?: string }): Promise<StaffQueueRow[]> {
   const service = createServiceClient();
   const clinicDay = new Date().toLocaleString("en-CA", {
     timeZone: "Asia/Manila",
@@ -49,11 +50,17 @@ export async function listStaffQueueToday(opts?: { assessedBy?: string }): Promi
         .eq("visits.assessing_nurse_staff_id", opts.assessedBy)
         .in("status", ["ready_for_doctor", "with_doctor", "completed"])
     : query.not("status", "in", "(completed,cancelled,no_show)");
+  if (opts?.doctorId) {
+    query = query
+      .in("status", ["waiting", "called", "ready_for_doctor", "with_doctor"])
+      .or(`consulting_doctor_staff_id.eq.${opts.doctorId},and(consulting_doctor_staff_id.is.null,or(assigned_doctor_staff_id.is.null,assigned_doctor_staff_id.eq.${opts.doctorId}))`, { referencedTable: "visits" });
+  }
   const { data, error } = await query.order("sequence_no", { ascending: true });
 
   if (error) throw error;
 
-  return (data ?? []).map((row) => {
+  const rows = data ?? [];
+  return rows.filter((row) => row.status !== "with_doctor" || !opts?.doctorId || row.visits.consulting_doctor_staff_id === opts.doctorId).map((row) => {
     const visit = row.visits as unknown as {
       id: string;
       patient_id: string;
@@ -121,21 +128,7 @@ export async function progressTicket(
     roomId?: string | null;
   }
 ) {
-  // Targeted lookup — avoid reloading the full board on every transition.
-  const service = createServiceClient();
-  const { data: ticket } = await service
-    .from("queue_tickets")
-    .select("id, visits!inner(assigned_doctor_staff_id)")
-    .eq("id", input.ticketId)
-    .maybeSingle();
-  const visit = ticket?.visits as unknown as { assigned_doctor_staff_id: string | null } | null;
-  return transitionQueueTicketAuthorized(session, {
-    ticketId: input.ticketId,
-    expectedStatus: input.expectedStatus,
-    nextStatus: input.nextStatus,
-    roomId: input.roomId,
-    assignedDoctorId: visit?.assigned_doctor_staff_id ?? null,
-  });
+  return transitionQueueTicketAuthorized(session, input);
 }
 
 export async function getPreviousConsultingDoctor(patientId: string) {

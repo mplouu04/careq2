@@ -7,6 +7,8 @@ import { confirmArrival } from "@/lib/visits/arrival";
 import { getAssessment, writeAssessment, type AssessmentFields } from "@/lib/visits/assessment";
 import { getPublicDisplayPayload } from "@/lib/visits/public-display";
 import { listStaffQueueToday } from "@/lib/visits/queue-board";
+import { listDoctorQueueToday } from "@/lib/visits/doctor-queue";
+import { getPatientTrackPayload } from "@/lib/visits/tracking";
 import type { StaffSession } from "@/lib/auth/staff";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -73,7 +75,9 @@ async function ensureStaff(client: SupabaseClient, email: string, role: "nurse" 
 }
 
 /** Walk-in arrival, then waiting -> called -> with_nurse by the seeded nurse. */
-async function visitWithNurse(client: SupabaseClient, label: string, upTo: "called" | "with_nurse" = "with_nurse") {
+async function visitWithNurse(
+  client: SupabaseClient, label: string, upTo: "waiting" | "called" | "with_nurse" = "with_nurse", service = serviceId
+) {
   const patientId = crypto.randomUUID();
   const { error } = await client.from("patients").insert({
     id: patientId,
@@ -83,9 +87,9 @@ async function visitWithNurse(client: SupabaseClient, label: string, upTo: "call
     sex: "X",
   });
   if (error) throw error;
-  const arrived = await confirmArrival({ staff: RECEPTION, patientId, serviceId, idempotencyKey: `cf09-${patientId}` });
+  const arrived = await confirmArrival({ staff: RECEPTION, patientId, serviceId: service, idempotencyKey: `cf09-${patientId}` });
   if (!arrived.ok) throw new Error(arrived.error);
-  const steps: Array<[string, string]> = [["waiting", "called"]];
+  const steps: Array<[string, string]> = upTo === "waiting" ? [] : [["waiting", "called"]];
   if (upTo === "with_nurse") steps.push(["called", "with_nurse"]);
   for (const [from, to] of steps) {
     const { data, error: tErr } = await client.rpc("transition_queue_ticket", {
@@ -114,6 +118,31 @@ describe("CF-09 nursing assessment (local integration)", () => {
     ADMIN = staff(admin!.id, "admin");
     NURSE2 = await ensureStaff(client, "fictional.nurse2.cf09@careq.local", "nurse");
     DOCTOR2 = await ensureStaff(client, "fictional.doctor2.cf09@careq.local", "doctor");
+  });
+
+  it.skipIf(!run)("doctor call-next skips a ticket assigned to another doctor", async () => {
+    const client = db();
+    const tag = crypto.randomUUID();
+    const { data: service, error } = await client.from("clinic_services")
+      .insert({ code: `test-${tag}`, name: `Fictional assignment ${tag}`, default_duration_minutes: 15 })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const assigned = await visitWithNurse(client, "AssignedToAnotherDoctor", "waiting", service.id);
+    const eligible = await visitWithNurse(client, "EligibleForDoctor", "waiting", service.id);
+    const assignment = await client.from("visits")
+      .update({ assigned_doctor_staff_id: DOCTOR2.staff.id }).eq("id", assigned.visitId);
+    expect(assignment.error).toBeNull();
+    const queue = await listDoctorQueueToday(DOCTOR.staff.id);
+    expect(queue.some((row) => row.visitId === assigned.visitId)).toBe(false);
+    expect(queue.some((row) => row.visitId === eligible.visitId)).toBe(true);
+    const claimed = await client.rpc("call_next_waiting_ticket", {
+      p_staff_id: DOCTOR.staff.id,
+      p_service_id: service.id,
+    });
+    expect(claimed.error).toBeNull();
+    expect(claimed.data).toBe(eligible.ticketId);
+    expect(await ticketStatus(client, assigned.ticketId)).toBe("waiting");
   });
 
   it.skipIf(!run)("draft keeps the ticket with the nurse; blanks stay NULL; BMI needs both", async () => {
@@ -237,6 +266,19 @@ describe("CF-09 nursing assessment (local integration)", () => {
     });
     expect(consult.error).toBeNull();
     expect(consult.data).toBe(true);
+    const doctorQueue = await listDoctorQueueToday(DOCTOR.staff.id);
+    const otherQueue = await listDoctorQueueToday(DOCTOR2.staff.id);
+    expect(doctorQueue.find((row) => row.visitId === ready.visitId)?.assessmentAvailable).toBe(true);
+    expect(doctorQueue.some((row) => row.visitId === withDoctor.visitId)).toBe(true);
+    expect(otherQueue.some((row) => row.visitId === withDoctor.visitId)).toBe(false);
+    expect((await getAssessment(DOCTOR2, withDoctor.visitId)).ok).toBe(false);
+    const otherDoctor = await client.rpc("transition_queue_ticket", {
+      p_ticket_id: withDoctor.ticketId,
+      p_expected_status: "with_doctor",
+      p_next_status: "completed",
+      p_staff_id: DOCTOR2.staff.id,
+    });
+    expect(otherDoctor.error?.message).toMatch(/doctor_assignment_mismatch/);
     for (const [v, from] of [
       [called, "called"],
       [withNurse, "with_nurse"],
@@ -261,6 +303,12 @@ describe("CF-09 nursing assessment (local integration)", () => {
     expect(completed.error).toBeNull();
     expect(completed.data).toBe(true);
     expect(await ticketStatus(client, withDoctor.ticketId)).toBe("completed");
+    const { data: visit, error: visitError } = await client.from("visits")
+      .select("patient_id").eq("id", withDoctor.visitId).single();
+    if (visitError) throw visitError;
+    const tracking = await getPatientTrackPayload(visit.patient_id);
+    expect(tracking?.ticketCode).toBe(withDoctor.ticketCode);
+    expect(tracking?.completed).toBe(true);
   });
 
   it.skipIf(!run)("correction needs a reason, keeps the original snapshot, and is audited", async () => {

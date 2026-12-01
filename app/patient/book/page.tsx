@@ -1,8 +1,10 @@
+import { getClinicPublicInfo } from "@/lib/clinic-public";
 import { Suspense } from "react";
 import { CareqCard, LoadingState, PageHeader } from "@/components/careq";
 import { PatientBookingFlow } from "@/components/patient/PatientBookingFlow";
 
-export default function PatientBookPage() {
+export default async function PatientBookPage() {
+  const clinic = await getClinicPublicInfo();
   return (
     <>
       <PageHeader
@@ -13,7 +15,7 @@ export default function PatientBookPage() {
       />
       <CareqCard className="p-5 md:p-6">
         <Suspense fallback={<LoadingState label="Loading…" className="py-2" />}>
-          <PatientBookingFlow />
+          <PatientBookingFlow clinic={{ name: clinic.name, email: clinic.email, phone: clinic.phone, address: clinic.address }} />
         </Suspense>
       </CareqCard>
     </>

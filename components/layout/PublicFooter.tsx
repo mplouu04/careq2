@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getClinicPublicInfo } from "@/lib/clinic-public";
 
-export function PublicFooter() {
+export async function PublicFooter() {
   const year = new Date().getFullYear();
-  const clinic = getClinicPublicInfo();
+  const clinic = await getClinicPublicInfo();
 
   return (
     <footer className="w-full py-6 px-margin-mobile md:px-margin-desktop border-t border-border bg-card">
@@ -21,6 +21,7 @@ export function PublicFooter() {
               {clinic.hoursLabel}
               {clinic.phone ? ` · ${clinic.phone}` : ""}
             </p>
+            {clinic.email && <a className="text-body-sm text-primary hover:underline" href={`mailto:${clinic.email}`}>{clinic.email}</a>}
             {clinic.privacyEmail ? (
               <p className="text-body-sm text-on-surface-variant">
                 Privacy:{" "}

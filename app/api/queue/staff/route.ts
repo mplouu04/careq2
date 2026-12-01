@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { CLINICAL_ROLES } from "@/lib/auth/permissions";
+import { listDoctorQueueToday } from "@/lib/visits/doctor-queue";
 import {
   callNextTicket,
   listStaffQueueToday,
@@ -48,7 +49,9 @@ export async function GET() {
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
-  const tickets = await listStaffQueueToday();
+  const tickets = auth.session.staff.role === "doctor"
+    ? await listDoctorQueueToday(auth.session.staff.id)
+    : await listStaffQueueToday();
   return NextResponse.json({ tickets });
 }
 

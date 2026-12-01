@@ -22,7 +22,7 @@ Direction: calm, operational, legible for ages 20 to 60. Deep teal on near-neutr
 
 Queue status: `status-waiting` = info, `status-called` = primary (solid), `status-in-service` = success, `status-completed` = muted, `status-no-show` = warning. A badge always carries its label (`StatusBadge label=`); colour is never the only signal.
 
-`.theme-display` (waiting-room TV) overrides the same names with a dark set: background 192 30% 8%, foreground 180 20% 96%, primary 184 76% 28% (6:1 with white), accent 182 50% 70% for focus and the live dot.
+`.theme-display` (waiting-room TV) scopes the light display palette to background #F4F6F8, surface #FFFFFF, text #142B3D, accent #176B70, secondary text #526273, and dividers #DCE3E8.
 
 ## Type
 
@@ -83,7 +83,7 @@ Tailwind defaults (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Containers: `max-w
 - Patient (`app/patient/layout.tsx`): skip link, wordmark only, one task per screen, 48px controls. Canonical routes: `/patient/book`, `/patient/verify`, `/patient/here`, `/patient/track`, `/patient/visits`. Public hub at `/` lists the four tasks; staff login is not in patient nav.
 - Staff (`app/dashboard`): `StaffHeader` with role chip; desk roles see arrival beside the queue on `lg`; queue is a dense table with one primary action (Call next).
 - Admin (`app/admin`): same header; configuration separate from clinical work; legacy panel labelled as legacy until CF-08.
-- Display (`/queue`): `.theme-display`, landscape, newest call largest, ticket codes and destinations only (no names), no controls. CF-05 caps also-called tiles at five (six tickets total including the hero) with an “N more called” note when the board would overflow 1080p; CF-08 must replace that soft cap with a durable TV layout.
+- Display (`/queue`): light landscape board, newest call pinned, four additional calls per rotating page, and an eight-ticket waiting preview. Show ticket codes and active room names only. The rotation can be paused.
 
 ## Accessibility floor (WCAG 2.2 AA)
 

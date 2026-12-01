@@ -21,6 +21,40 @@ const PASSWORD = process.env.STAFF_LOCAL_PASSWORD ?? "";
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
 const RECEPTION_ID = "00000000-0000-4000-8000-0000000000a2";
 const NURSE_ID = "00000000-0000-4000-8000-0000000000a3";
+const SHOTS = process.env.CAREQ_PHASE2_SHOTS;
+
+async function captureDoctorScreen(page: Page, screen: string, mobileNavigation = false) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(SHOTS, `${screen}-${width}x${height}.png`) });
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${screen} fits ${width}px`).toBe(true);
+    if (width === 390 || width === 1440) {
+      if (screen === "visit-history") {
+        const region = page.getByRole("region", { name: "Completed consultations" });
+        expect.soft(await region.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      }
+      const violations = await page.evaluate(async () => {
+        const audit = globalThis as typeof globalThis & {
+          axe: { run: (options: object) => Promise<{ violations: Array<{ id: string }> }> };
+        };
+        const result = await audit.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } });
+        return result.violations.map(({ id }) => id);
+      });
+      expect.soft(violations, `${screen} axe at ${width}px`).toEqual([]);
+    }
+    if (mobileNavigation) {
+      const toggle = page.getByRole("button", { name: "Open navigation" });
+      if (width < 768) await toggle.click();
+      await expect(page.getByRole("navigation", { name: "Consultation" })).toBeVisible();
+      await page.screenshot({ path: path.join(SHOTS, `navigation-${width}x${height}.png`) });
+      if (width < 768) await page.keyboard.press("Escape");
+    }
+  }
+}
 
 async function login(page: Page, email: string) {
   await page.request.post("/api/auth/logout");
@@ -100,6 +134,15 @@ test.describe("CF-09 nursing assessment", () => {
     await expect(page.getByRole("status").filter({ hasText: "1 field needs attention." })).toBeVisible();
     await complaint.fill("Headache since yesterday");
     await page.getByLabel(/^temperature$/i).fill("37.6");
+    if (SHOTS) {
+      await page.getByLabel("Systolic", { exact: true }).fill("120");
+      await page.getByLabel("Diastolic", { exact: true }).fill("80");
+      await page.getByLabel("Weight", { exact: true }).fill("70");
+      await page.getByLabel("Height", { exact: true }).fill("175");
+      await page.getByLabel("Allergies reported", { exact: true }).check();
+      await page.getByLabel("Reported allergies").fill("Penicillin");
+      await page.getByLabel("Nursing observations").fill("Patient reports discomfort in bright light.");
+    }
     await page.getByRole("button", { name: /save draft/i }).click();
     await expect(page.getByText(/draft saved/i)).toBeVisible({ timeout: 20_000 });
     await page.reload();
@@ -110,7 +153,7 @@ test.describe("CF-09 nursing assessment", () => {
     await page.getByRole("button", { name: /^complete assessment$/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Confirm and send to doctor", exact: true }).click();
     await expect(page.getByText(/patient is waiting for the doctor/i)).toBeVisible({ timeout: 20_000 });
-    const { data: ticket } = await db.from("queue_tickets").select("status").eq("id", ticketId).single();
+    const { data: ticket } = await db.from("queue_tickets").select("status, ticket_code").eq("id", ticketId).single();
     expect(ticket!.status).toBe("ready_for_doctor");
     await expect(page.getByRole("region", { name: "Patient", exact: true })).toContainText("Waiting for doctor");
     const transition = (expectedStatus: string, nextStatus: string) =>
@@ -118,20 +161,52 @@ test.describe("CF-09 nursing assessment", () => {
     expect((await transition("ready_for_doctor", "completed")).status()).toBe(403);
 
     await login(page, "fictional.doctor@careq.local");
-    await page.goto(`/dashboard/assessments/${visitId}`);
-    await expect(page.getByRole("heading", { name: /assessment review/i })).toBeVisible();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Doctor station" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Next patients" })).toBeVisible({ timeout: 30_000 });
+    expect(await page.getByRole("region", { name: "Next patients" }).getByRole("listitem").count()).toBeLessThanOrEqual(5);
+    await captureDoctorScreen(page, "doctor-station", true);
+    await page.getByRole("link", { name: "Consultation queue", exact: true }).click();
+    await expect(page.getByRole("table")).toBeVisible({ timeout: 30_000 });
+    if (process.env.CAREQ_QUEUE_STRESS === "1") {
+      await expect(page.locator("tbody tr")).toHaveCount(20);
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(page.getByRole("navigation", { name: "Queue pages" })).toContainText("Page 2 of");
+    }
+    await captureDoctorScreen(page, "consultation-queue");
+    await page.getByRole("button", { name: /waiting for doctor/i }).click();
+    await page.getByLabel("Filter queue").fill(ticket!.ticket_code);
+    const consultation = page.getByRole("table").locator(`a[href="/dashboard/assessments/${visitId}"]`);
+    await expect(consultation).toBeVisible();
+    await consultation.click();
+    await expect(page.getByRole("heading", { name: "Consultation", exact: true })).toBeVisible();
     await expect(page.getByText("Headache since yesterday")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/recorded by/i)).toBeVisible();
     await expect(page.getByText(/not taken/i).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /save draft|complete assessment/i })).toHaveCount(0);
     expect((await page.request.put(api, { data: { fields: { chief_complaint: "x" } } })).status()).toBe(403);
-    expect((await transition("ready_for_doctor", "with_doctor")).status()).toBe(200);
+    await captureDoctorScreen(page, "consultation");
+    expect((await transition("ready_for_doctor", "completed")).status()).toBe(403);
+    await page.getByRole("button", { name: "Start consultation", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Complete visit", exact: true })).toBeVisible();
     await login(page, "fictional.nurse@careq.local");
     expect((await transition("with_doctor", "completed")).status()).toBe(403);
     await login(page, "fictional.doctor@careq.local");
-    expect((await transition("with_doctor", "completed")).status()).toBe(200);
+    await page.reload();
+    await page.getByRole("button", { name: "Complete visit", exact: true }).click();
+    const completion = page.waitForResponse((response) =>
+      new globalThis.URL(response.url()).pathname === "/api/queue/staff" &&
+      response.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Confirm completion", exact: true }).click();
+    expect((await completion).status()).toBe(200);
+    await expect(page.getByRole("region", { name: "Patient", exact: true })).toContainText("Completed", { timeout: 20_000 });
     const completed = await db.from("queue_tickets").select("status").eq("id", ticketId).single();
     expect(completed.data?.status).toBe("completed");
+    await page.getByRole("link", { name: "Back to visit history", exact: true }).click();
+    const history = page.getByRole("table");
+    await expect(history.locator(`a[href="/dashboard/assessments/${visitId}"]`)).toBeVisible();
+    await captureDoctorScreen(page, "visit-history");
 
     for (const email of ["fictional.reception@careq.local", "fictional.admin@careq.local"]) {
       await login(page, email);

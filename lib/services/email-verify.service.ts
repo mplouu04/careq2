@@ -1,3 +1,4 @@
+import { getClinicPublicInfo } from "@/lib/clinic-public";
 import { createHash, randomInt } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEnvSafe } from "@/lib/env";
@@ -69,11 +70,12 @@ export async function sendEmailVerification(
     return { ok: false, error: "Failed to start email verification", status: 500 };
   }
 
-  const clinicName = env.CLINIC_NAME ?? "Your Clinic";
+  const clinic = await getClinicPublicInfo();
   const sendResult = await sendEmailVerificationCode({
     to: email,
     code,
-    clinicName,
+    clinicName: clinic.name,
+    clinicEmail: clinic.email,
   });
 
   if (!sendResult.ok) {

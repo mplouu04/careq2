@@ -30,10 +30,20 @@ export async function transitionQueueTicketAuthorized(
     return { ok: false, error: "Forbidden", status: 403 };
   }
 
-  if (input.nextStatus === "with_doctor" && session.staff.role === "doctor") {
+  const service = createServiceClient();
+  if (session.staff.role === "doctor") {
+    const { data: ticket, error } = await service.from("queue_tickets")
+      .select("visits!inner(assigned_doctor_staff_id, consulting_doctor_staff_id)")
+      .eq("id", input.ticketId)
+      .maybeSingle();
+    if (error || !ticket) return { ok: false, error: "Consultation unavailable", status: 403 };
+    const visit = ticket.visits;
+    if (input.expectedStatus === "with_doctor" && visit.consulting_doctor_staff_id !== session.staff.id) {
+      return { ok: false, error: "Assignment mismatch", status: 403 };
+    }
     const assignment = assertDoctorAssignment({
       session,
-      assignedDoctorId: input.assignedDoctorId,
+      assignedDoctorId: visit.consulting_doctor_staff_id ?? visit.assigned_doctor_staff_id,
     });
     if (!assignment.ok) return assignment;
   }
@@ -46,7 +56,6 @@ export async function transitionQueueTicketAuthorized(
     if (!roomCheck.ok) return roomCheck;
   }
 
-  const service = createServiceClient();
   const { data, error } = await service.rpc("transition_queue_ticket", {
     p_ticket_id: input.ticketId,
     p_expected_status: input.expectedStatus,

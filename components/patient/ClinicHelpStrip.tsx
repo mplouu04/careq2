@@ -9,8 +9,8 @@ type ClinicHelpStripProps = {
 };
 
 /** Front-desk help: phone, hours, how it works without a website. */
-export function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripProps) {
-  const clinic = getClinicPublicInfo();
+export async function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripProps) {
+  const clinic = await getClinicPublicInfo();
 
   return (
     <aside
@@ -28,7 +28,7 @@ export function ClinicHelpStrip({ className, compact = false }: ClinicHelpStripP
           <li className="flex min-h-11 items-center gap-2">
             <Phone className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <a
-              href={`tel:${clinic.phone.replace(/\s/g, "")}`}
+              href={`tel:${clinic.phone.replace(/[^\d+]/g, "")}`}
               className="font-semibold text-primary underline underline-offset-4"
             >
               {clinic.phone}

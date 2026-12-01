@@ -102,6 +102,48 @@ describe("CF-04E tracking and display", () => {
     }
   });
 
+  it.skipIf(!run)("public display publishes active physical rooms and omits retired calls", async () => {
+    const client = db();
+    const { data: service, error: serviceError } = await client.from("clinic_services").select("id").eq("code", "GEN").single();
+    if (serviceError) throw serviceError;
+    const patientId = await createPatient(client, "Room display fixture");
+    const arrival = await confirmArrival({ staff: reception(), patientId, serviceId: service.id, idempotencyKey: `room-display-${patientId}` });
+    if (!arrival.ok) throw new Error(arrival.error);
+    const tag = patientId.slice(0, 8);
+    const roomName = `Display test room ${tag}`;
+    const { data: room, error: roomError } = await client.from("rooms")
+      .insert({ room_code: `test-${tag}`, display_name: roomName }).select("id").single();
+    if (roomError) throw roomError;
+    const findTicket = async () => {
+      const payload = await getPublicDisplayPayload();
+      return [...payload.called, ...payload.waiting].find((row) => row.ticketCode === arrival.ticketCode);
+    };
+    const waiting = await client.from("public_queue_display").select("destination")
+      .eq("ticket_code", arrival.ticketCode).single();
+    expect(waiting.error).toBeNull();
+    expect(waiting.data?.destination).toBeNull();
+    const call = await client.rpc("transition_queue_ticket", {
+      p_ticket_id: arrival.ticketId,
+      p_expected_status: "waiting",
+      p_next_status: "called",
+      p_staff_id: reception().staff.id,
+      p_room_id: room.id,
+    });
+    expect(call.error).toBeNull();
+    expect((await findTicket())?.destination).toBe(roomName);
+    const deactivate = await client.from("rooms").update({ is_active: false }).eq("id", room.id);
+    expect(deactivate.error).toBeNull();
+    expect((await findTicket())?.destination).toBeNull();
+    const retire = await client.rpc("transition_queue_ticket", {
+      p_ticket_id: arrival.ticketId,
+      p_expected_status: "called",
+      p_next_status: "no_show",
+      p_staff_id: reception().staff.id,
+    });
+    expect(retire.error).toBeNull();
+    expect(await findTicket()).toBeUndefined();
+  });
+
   it("public display view is limited to today's active tickets (static)", () => {
     const sql = fs.readFileSync(
       path.join(ROOT, "supabase/migrations/1009_cf04e_public_display.sql"),
@@ -162,8 +204,7 @@ describe("CF-04E tracking and display", () => {
     });
     expect(ahead).toBeGreaterThanOrEqual(1);
 
-    // call_next serves waiting tickets by sequence_no with no doctor filter: the staff board's
-    // waiting order is that same order, so our position must equal our index in it.
+    // The clinic-wide waiting order is the patient position shown by this projection.
     const board = await listStaffQueueToday();
     const waitingOrder = board.filter((t) => t.status === "waiting").map((t) => t.ticketId);
     expect(waitingOrder.indexOf(a2.ticketId)).toBe(ahead);

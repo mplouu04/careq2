@@ -53,14 +53,24 @@ export async function getPublicDisplayPayload(): Promise<PublicDisplayPayload> {
     day: "2-digit",
   }).slice(0, 10);
 
-  const { data, error } = await service
-    .from("public_queue_display")
-    .select("ticket_code, status, destination, sequence_no, called_at")
-    .order("sequence_no", { ascending: true });
+  const rows: PublicDisplayTicket[] = [];
+  let after = 0;
+  const pageSize = 1000;
+  while (true) {
+    const { data, error } = await service
+      .from("public_queue_display")
+      .select("ticket_code, status, destination, sequence_no, called_at")
+      .gt("sequence_no", after)
+      .order("sequence_no", { ascending: true })
+      .limit(pageSize);
+    if (error) throw error;
 
-  if (error) throw error;
-
-  const rows = (data ?? []).map(mapRow);
+    rows.push(...data.map(mapRow));
+    if (data.length < pageSize) break;
+    const last = data[data.length - 1].sequence_no;
+    if (last === null || last <= after) throw new Error("Invalid display sequence");
+    after = last;
+  }
   const called = rows.filter((r) =>
     r.status === "called" ||
     r.status === "with_nurse" ||

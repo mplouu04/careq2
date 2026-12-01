@@ -31,32 +31,23 @@ const STATUS: Partial<Record<Status, { label: string; variant: QueueStatusVarian
 
 const PAGE_SIZE = 20;
 const FILTERS: Status[] = ["waiting", "called", "with_nurse", "ready_for_doctor", "with_doctor"];
-const DOCTOR_FOCUS: Partial<Record<Status, number>> = { with_doctor: 0, ready_for_doctor: 1, called: 2 };
-
 function actionsFor(ticket: StaffQueueRow, role: Role) {
   const buttons: Array<{ label: string; next: Status }> = [];
   if (ticket.status === "called" && role === "nurse") {
     buttons.push({ label: "Acknowledge / assess", next: "with_nurse" });
-  }
-  if ((ticket.status === "called" || ticket.status === "ready_for_doctor") && role === "doctor") {
-    buttons.push({ label: "Start consult", next: "with_doctor" });
-  }
-  if (
-    (ticket.status === "called" ||
-      ticket.status === "with_nurse" ||
-      ticket.status === "with_doctor") &&
-    role === "doctor"
-  ) {
-    buttons.push({ label: "Complete visit", next: "completed" });
   }
   return buttons;
 }
 
 /** Assessment content is fetched on its own page; the database enforces care assignment. */
 function assessmentLinkFor(ticket: StaffQueueRow, role: Role): string | null {
+  if (role === "doctor") {
+    if (ticket.status === "called" || ticket.status === "ready_for_doctor") return "Open consultation";
+    return ticket.status === "with_doctor" ? "Continue consultation" : null;
+  }
   if (role === "nurse" && ticket.status === "with_nurse") return "Open assessment";
   if (
-    (role === "nurse" || role === "doctor") &&
+    role === "nurse" &&
     (ticket.status === "ready_for_doctor" || ticket.status === "with_doctor")
   ) {
     return "View assessment";
@@ -83,7 +74,7 @@ function AssessmentLink({
 }
 
 /**
- * Role-aware queue board. Doctors see a current-patient focus card first; nurses get theirs on the Nurse station.
+ * Role-aware queue board shared by the dedicated worklists.
  * `statuses` limits the board to those statuses. Polling uses useBoundedPoll (single-flight, visibility pause).
  */
 export function StaffQueueBoard({ role, statuses }: { role: Role; statuses?: Status[] }) {
@@ -104,17 +95,6 @@ export function StaffQueueBoard({ role, statuses }: { role: Role; statuses?: Sta
   const [statusFilter, setStatusFilter] = useState<Status | "">("");
   const [page, setPage] = useState(0);
   const [noShowTarget, setNoShowTarget] = useState<StaffQueueRow | null>(null);
-
-  const focusTickets = useMemo(() => {
-    if (role === "doctor") {
-      return tickets
-        .filter((t) => DOCTOR_FOCUS[t.status] !== undefined)
-        .sort((a, b) => DOCTOR_FOCUS[a.status]! - DOCTOR_FOCUS[b.status]! || a.sequenceNo - b.sequenceNo);
-    }
-    return [];
-  }, [tickets, role]);
-
-  const current = focusTickets[0] ?? null;
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -186,7 +166,7 @@ export function StaffQueueBoard({ role, statuses }: { role: Role; statuses?: Sta
 
   // No-show only before care starts; never offered during an active assessment or consult.
   const canMarkNoShow = (t: StaffQueueRow) =>
-    role !== "admin" && (t.status === "waiting" || t.status === "called");
+    role !== "admin" && role !== "doctor" && (t.status === "waiting" || t.status === "called");
 
   if (loading) {
     return <LoadingState label="Loading queue…" />;
@@ -205,58 +185,12 @@ export function StaffQueueBoard({ role, statuses }: { role: Role; statuses?: Sta
         </p>
       )}
 
-      {current && (
-        <section
-          aria-labelledby="current-patient-heading"
-          className="rounded-lg border-2 border-primary bg-card p-4 md:p-5"
-        >
-          <p id="current-patient-heading" className="text-label-md text-muted-foreground">
-            Current consultation
-          </p>
-          <p className="mt-1 text-display-lg font-bold tabular-nums text-primary">
-            {current.ticketCode}
-          </p>
-          <p className="text-headline-sm text-foreground">{current.patientName}</p>
-          <p className="text-body-md text-muted-foreground">
-            {current.serviceName ?? "Visit"}
-            {" · "}
-            {(STATUS[current.status] ?? { label: current.status }).label}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <AssessmentLink ticket={current} role={role} size="lg" />
-            {actionsFor(current, role).map((a) => (
-              <Button
-                key={a.label}
-                type="button"
-                size="lg"
-                disabled={busy}
-                onClick={() => void progress(current, a.next)}
-              >
-                {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                {a.label}
-              </Button>
-            ))}
-            {canMarkNoShow(current) && (
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setNoShowTarget(current)}
-              >
-                No-show
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body-sm tabular-nums text-muted-foreground">
           {waitingCount} waiting, {tickets.length} in this queue
         </p>
         {(role === "nurse" || role === "doctor") && (
-          <Button type="button" disabled={busy} onClick={() => void callNext()}>
+          <Button type="button" disabled={busy || (role === "doctor" && waitingCount === 0)} onClick={() => void callNext()}>
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Call next
           </Button>

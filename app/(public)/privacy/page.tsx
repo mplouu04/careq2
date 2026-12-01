@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description: "How CAREQ and your clinic process personal data for registration, booking, and queue check-in.",
 };
 
-export default function PrivacyPage() {
-  const clinic = getClinicPublicInfo();
+export default async function PrivacyPage() {
+  const clinic = await getClinicPublicInfo();
 
   return (
     <LegalPageShell title="Privacy Notice" updated="8 September 2026">
@@ -29,8 +29,7 @@ export default function PrivacyPage() {
           </li>
         ) : (
           <li>
-            <strong className="text-on-surface">Address:</strong> Ask the front desk or set{" "}
-            <code className="text-on-surface">CLINIC_ADDRESS</code> in deployment config.
+            <strong className="text-on-surface">Address:</strong> Contact the clinic for directions.
           </li>
         )}
         {clinic.phone ? (

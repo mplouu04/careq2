@@ -43,12 +43,12 @@ describe("CF-04A role permissions", () => {
 
   it("CF-10: only doctors complete a visit", () => {
     for (const from of ["called", "with_nurse", "ready_for_doctor", "with_doctor"] as const) {
-      expect(rolesForQueueTransition(from, "completed")).toEqual(["doctor"]);
+      expect(rolesForQueueTransition(from, "completed")).toEqual(from === "with_doctor" ? ["doctor"] : null);
       expect(canTransitionQueue(session("nurse"), from, "completed")).toBe(false);
-      expect(canTransitionQueue(session("doctor"), from, "completed")).toBe(true);
+      expect(canTransitionQueue(session("doctor"), from, "completed")).toBe(from === "with_doctor");
     }
     const mig = fs.readFileSync(
-      path.join(ROOT, "supabase/migrations/1016_cf10_nurse_cannot_complete.sql"),
+      path.join(ROOT, "supabase/migrations/1017_cf11_doctor_consultation_authorization.sql"),
       "utf8"
     );
     expect(mig).toMatch(/AND p_next_status = 'completed' THEN\s+v_allowed := v_role = 'doctor';/);

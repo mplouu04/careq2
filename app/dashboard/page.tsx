@@ -3,6 +3,7 @@ import { CareqCard, PageHeader } from "@/components/careq";
 import { StaffQueueBoard } from "@/components/staff/StaffQueueBoard";
 import { ReceptionOverview } from "@/components/staff/ReceptionOverview";
 import { NurseStation } from "@/components/staff/NurseStation";
+import { DoctorStation } from "@/components/staff/DoctorStation";
 import { listStaffQueueToday } from "@/lib/visits/queue-board";
 
 export default async function DashboardPage() {
@@ -22,16 +23,17 @@ export default async function DashboardPage() {
     );
   }
 
-  const doctor = role === "doctor";
+  if (role === "doctor") return (
+    <>
+      <PageHeader title="Doctor station" subtitle="Review the current patient and manage today’s consultations." />
+      <DoctorStation />
+    </>
+  );
   return (
     <>
       <PageHeader
-        title={doctor ? "Consultation" : "Operations queue"}
-        subtitle={
-          doctor
-            ? "Accept eligible patients, progress the consult, and complete the visit. Preferential doctor requests never override clinical assignment rules."
-            : "Read-only view of today's queue. Registration, booking, arrival confirmation and clinical transitions are not admin actions."
-        }
+        title="Operations queue"
+        subtitle="Read-only view of today's queue. Registration, booking, arrival confirmation and clinical transitions are not admin actions."
       />
       <CareqCard className="p-4 md:p-5">
         <StaffQueueBoard role={role} />

@@ -10,7 +10,9 @@ export type AppointmentReminderPayload = {
   appointmentTime: string;
   doctorName: string;
   clinicName: string;
-  clinicAddress: string;
+  clinicAddress: string | null;
+  clinicPhone?: string | null;
+  clinicEmail?: string | null;
   statusUrl: string;
 };
 
@@ -25,7 +27,6 @@ function buildReminderHtml(payload: AppointmentReminderPayload): string {
   const date = escapeHtml(payload.appointmentDate);
   const time = escapeHtml(payload.appointmentTime);
   const doctor = escapeHtml(payload.doctorName);
-  const address = escapeHtml(payload.clinicAddress);
   const statusUrl = escapeHtml(payload.statusUrl);
   return `
     <p>Hi ${name},</p>
@@ -35,7 +36,8 @@ function buildReminderHtml(payload: AppointmentReminderPayload): string {
       <li><strong>Date:</strong> ${date}</li>
       <li><strong>Time:</strong> ${time}</li>
       <li><strong>Doctor:</strong> ${doctor}</li>
-      <li><strong>Location:</strong> ${address}</li>
+      ${payload.clinicAddress ? `<li><strong>Location:</strong> ${escapeHtml(payload.clinicAddress)}</li>` : ""}
+      ${payload.clinicPhone ? `<li><strong>Clinic phone:</strong> ${escapeHtml(payload.clinicPhone)}</li>` : ""}
     </ul>
     <p>Track your visit status: <a href="${statusUrl}">${statusUrl}</a></p>
     <p>If you need to cancel, use your appointment reference and registered phone number on the clinic portal.</p>
@@ -68,6 +70,7 @@ export async function sendAppointmentReminder(
       body: JSON.stringify({
         from,
         to: payload.to,
+        reply_to: payload.clinicEmail ?? undefined,
         subject: `Appointment reminder — ${payload.appointmentDate} at ${payload.clinicName}`,
         html: buildReminderHtml(payload),
       }),
@@ -104,6 +107,7 @@ export type EmailVerificationCodePayload = {
   to: string;
   code: string;
   clinicName: string;
+  clinicEmail?: string | null;
 };
 
 function buildVerificationHtml(payload: EmailVerificationCodePayload): string {
@@ -142,6 +146,7 @@ export async function sendEmailVerificationCode(
       body: JSON.stringify({
         from,
         to: payload.to,
+        reply_to: payload.clinicEmail ?? undefined,
         subject: `Your verification code — ${payload.clinicName}`,
         html: buildVerificationHtml(payload),
       }),

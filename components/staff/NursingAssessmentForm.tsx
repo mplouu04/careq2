@@ -63,6 +63,7 @@ function Measure({
   error,
   onChange,
   onBlur,
+  className,
 }: {
   id: string;
   label: string;
@@ -75,9 +76,15 @@ function Measure({
   error?: string;
   onChange: (v: string) => void;
   onBlur: () => void;
+  className?: string;
 }) {
   return (
-    <FormField id={id} label={label} error={error} className={unit.includes("/") ? "col-span-2 min-[440px]:col-span-1" : undefined}>
+    <FormField
+      id={id}
+      label={label}
+      error={error}
+      className={cn(unit.includes("/") && "col-span-2 min-[440px]:col-span-1", className)}
+    >
       {(control) => (
         <div className={cn("flex min-w-0 items-center rounded-md border border-input bg-card", error && "border-destructive")}>
           <FormInput
@@ -359,6 +366,8 @@ export function NursingAssessmentForm({
                 error={shown(m.key)}
                 onChange={set(m.key)}
                 onBlur={touch(m.key)}
+                // Match the blood pressure legend and its margin when Temperature sits beside it.
+                className={m.key === "temperature_c" ? "xl:pt-[calc(0.875rem*1.25+0.375rem)]" : undefined}
               />
             ))}
             <div>
