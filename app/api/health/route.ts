@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createServiceClient } from "@/lib/supabase/service";
 import { getEnvSafe } from "@/lib/env";
 import { withRateLimit } from "@/lib/api/with-auth";
 
@@ -18,15 +18,16 @@ async function healthHandler(request: Request) {
   const wantDetail = searchParams.get("detail") === "1";
   const detail = wantDetail && detailAuthorized(request);
   const env = getEnvSafe();
-  let healthy = Boolean(env);
+  let database = "ok";
 
   try {
-    const supabase = createAdminClient();
-    const { error } = await supabase.from("checkin_types").select("id").limit(1);
-    if (error) healthy = false;
-  } catch {
-    healthy = false;
+    const supabase = createServiceClient();
+    const { error } = await supabase.from("clinic_services").select("id").limit(1);
+    if (error) database = `error: ${error.message}`;
+  } catch (err) {
+    database = err instanceof Error ? err.message : "unreachable";
   }
+  let healthy = Boolean(env) && database === "ok";
 
   if (!detail) {
     if (wantDetail && !detailAuthorized(request)) {
@@ -56,15 +57,7 @@ async function healthHandler(request: Request) {
     }
   }
 
-  try {
-    const supabase = createAdminClient();
-    const { error } = await supabase.from("checkin_types").select("id").limit(1);
-    checks.database = error ? `error: ${error.message}` : "ok";
-    if (error) healthy = false;
-  } catch (err) {
-    checks.database = err instanceof Error ? err.message : "unreachable";
-    healthy = false;
-  }
+  checks.database = database;
 
   return NextResponse.json(
     {

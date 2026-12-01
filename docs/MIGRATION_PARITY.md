@@ -46,7 +46,7 @@ Migration from legacy **PQMS** (PHP + MySQL) to the Next.js rebuild (PostgreSQL 
 | Rate limit 429 + Retry-After | Legacy header | `withRateLimit` in [`lib/api/with-auth.ts`](../lib/api/with-auth.ts) | **Fixed** |
 | Audit logging | `pqms_log_audit` (fail-open) | `logAudit()` with try/catch | **Matched** |
 | Reminder cron | Manual / external | `POST /api/cron/reminders` | **Improved** (new) |
-| Retention cron | Manual purge | `POST /api/cron/retention` | **Improved** (new) |
+| Retention cron | Legacy purge | Retired in FA-02 | Historical records are retained |
 | Realtime queue updates | PHP SSE | Supabase Realtime + poll fallback | **Improved** (replaces SSE) |
 | Patient auth accounts | None | None | **N/A** (same as legacy) |
 
@@ -60,7 +60,7 @@ These behaviors are **better** than legacy PHP and are kept by design:
 2. **Transactional check-in** — [`006_checkin_transaction.sql`](../supabase/migrations/006_checkin_transaction.sql) `checkin_to_queue()` with `FOR UPDATE`, terminal-status guard, duplicate active-queue prevention.
 3. **Appointment check-in guards** — Terminal status + duplicate queue checks in [`checkin.service.ts`](../lib/services/checkin.service.ts) (legacy lacked duplicate-queue check).
 4. **Queue `no_show` status** — [`003_booking_and_queue.sql`](../supabase/migrations/003_booking_and_queue.sql); cascades to checkin in [`queue.service.ts`](../lib/services/queue.service.ts).
-5. **Reminder + retention crons** — [`007_indexes_and_reminders.sql`](../supabase/migrations/007_indexes_and_reminders.sql), [`app/api/cron/`](../app/api/cron/).
+5. **Reminder cron** — [`app/api/cron/reminders/`](../app/api/cron/reminders/).
 6. **Realtime + poll fallback** — [`useRealtimePoll`](../lib/hooks/useRealtimePoll.ts) replaces PHP SSE.
 7. **Queue ref normalization** — [`lib/queue-ref.ts`](../lib/queue-ref.ts) accepts compact forms (`APPT5` → `APPT-5`).
 8. **`matched_by: name_dob`** — Current naming (legacy PHP used `fullname_dob`; UI expects `name_dob` per smoke §1.8).

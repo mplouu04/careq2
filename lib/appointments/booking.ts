@@ -21,6 +21,9 @@ function mapRpcError(message: string): { error: string; status: number } {
   if (message.includes("patient_overlap")) {
     return { error: "You already have an appointment at that time.", status: 409 };
   }
+  if (message.includes("appointment_idempotency_conflict")) {
+    return { error: "That request was already used for a different booking.", status: 409 };
+  }
   if (message.includes("doctor_unavailable") || message.includes("doctor_not_scheduled")) {
     return { error: "That doctor is not available for this time.", status: 409 };
   }

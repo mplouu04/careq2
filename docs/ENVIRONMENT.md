@@ -44,7 +44,6 @@ Validated at server startup via [`lib/env.ts`](../lib/env.ts) (Zod). Invalid con
 | `CLINIC_ADDRESS` | Clinic address (emails, Privacy Notice, footer) |
 | `CLINIC_PHONE` | Public phone (Privacy Notice / footer) |
 | `CLINIC_PRIVACY_EMAIL` | Privacy / DPO contact email |
-| `RETENTION_DAYS` | Days to keep `rate_limits` / `audit_log` (default `2190` / 6 years) |
 
 ## Cron jobs
 
@@ -53,7 +52,6 @@ Configured in [`vercel.json`](../vercel.json):
 | Schedule | Route | Purpose |
 |----------|-------|---------|
 | `0 22 * * *` (06:00 PH) | `/api/cron/reminders` | Tomorrow appointment email reminders |
-| `0 17 * * 0` (01:00 PH Sun) | `/api/cron/retention` | Purge old `rate_limits`, `audit_log`, expired sessions |
 
 A GitHub Actions backup cron (`.github/workflows/cron-backup.yml`) can call `/api/cron/reminders` if Vercel cron fails. Set repo secrets `APP_URL` and `CRON_SECRET`.
 

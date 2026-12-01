@@ -170,7 +170,6 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
     notes: "CF-09 nurse/doctor only; care assignment enforced in DB functions",
   },
   "cron/reminders/route.ts": { kind: "cron" },
-  "cron/retention/route.ts": { kind: "cron" },
 };
 
 function listRouteFiles(dir: string, prefix = ""): string[] {

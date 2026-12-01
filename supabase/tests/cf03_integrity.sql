@@ -67,9 +67,38 @@ BEGIN
   END;
 
   -- Anon can read public display
-  SET LOCAL ROLE anon;
+  SET LOCAL ROLE service_role;
   SELECT COUNT(*) INTO v_cnt FROM public_queue_display;
   RESET ROLE;
+
+  IF has_table_privilege('anon', 'public_queue_display', 'SELECT')
+     OR has_table_privilege('authenticated', 'public_queue_display', 'SELECT') THEN
+    RAISE EXCEPTION 'direct display access must be denied';
+  END IF;
+
+  IF has_schema_privilege('service_role', 'careq_private', 'USAGE')
+     OR has_schema_privilege('anon', 'careq_private', 'USAGE')
+     OR has_schema_privilege('authenticated', 'careq_private', 'USAGE') THEN
+    RAISE EXCEPTION 'internal reservation function must be private';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+      AND (has_function_privilege('anon', p.oid, 'EXECUTE')
+        OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  ) THEN
+    RAISE EXCEPTION 'browser roles must not execute privileged RPCs';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+      AND (has_table_privilege('anon', c.oid, 'TRUNCATE')
+        OR has_table_privilege('authenticated', c.oid, 'TRUNCATE'))
+  ) THEN
+    RAISE EXCEPTION 'browser roles must not truncate application tables';
+  END IF;
 
   -- Unauthorized authenticated mutations denied (no table grants)
   BEGIN

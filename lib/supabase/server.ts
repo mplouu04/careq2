@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getPublicSupabaseEnv } from "@/lib/supabase/public-env";
+import type { Database } from "@/types/database";
 
 /**
  * Authenticated server client — user session cookies + anon key.
@@ -10,7 +11,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   const { url, anonKey } = getPublicSupabaseEnv();
 
-  return createServerClient(url, anonKey, {
+  return createServerClient<Database>(url, anonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();

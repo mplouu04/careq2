@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import type { listOperatingHours } from "@/lib/admin/clinic-config";
 
 for (const file of [".env.local", ".env.local.staff"]) {
   const p = path.join(process.cwd(), file);
@@ -30,6 +31,30 @@ test.describe("CF-08 admin workspace", () => {
       await page.waitForTimeout(12_000);
     }
     expect(status).toBe(200);
+
+    const schedules = "/api/admin/schedules";
+    const original = await page.request.get(schedules);
+    expect(original.ok()).toBe(true);
+    const { hours }: { hours: Awaited<ReturnType<typeof listOperatingHours>> } = await original.json();
+    const [first, second] = hours;
+    try {
+      const result = await page.request.post(schedules, {
+        data: { hours: [
+          { ...first, is_closed: !first.is_closed },
+          { ...second, opens_local: "99:00", is_closed: false },
+        ] },
+      });
+      expect(result.status()).toBe(400);
+      const current = await page.request.get(schedules);
+      expect(current.ok()).toBe(true);
+      expect((await current.json()).hours).toEqual(hours);
+    } finally {
+      const current = await page.request.get(schedules);
+      if (current.ok() && JSON.stringify((await current.json()).hours) !== JSON.stringify(hours)) {
+        const restored = await page.request.post(schedules, { data: { hours: [first] } });
+        expect(restored.ok()).toBe(true);
+      }
+    }
 
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: /^overview$/i })).toBeVisible({

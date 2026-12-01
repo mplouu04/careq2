@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/service";
+import type { Tables } from "@/types/database";
 
 /** Explicit allowlist for waiting-room / anonymous display payloads. */
 export const PUBLIC_DISPLAY_FIELDS = [
@@ -27,13 +28,10 @@ export type PublicDisplayPayload = {
 
 const ACTIVE = ["waiting", "called", "with_nurse", "ready_for_doctor", "with_doctor"] as const;
 
-function mapRow(row: {
-  ticket_code: string;
-  status: string;
-  destination: string | null;
-  sequence_no: number;
-  called_at: string | null;
-}): PublicDisplayTicket {
+function mapRow(row: Tables<"public_queue_display">): PublicDisplayTicket {
+  if (row.ticket_code === null || row.status === null || row.sequence_no === null) {
+    throw new Error("Invalid display ticket");
+  }
   return {
     ticketCode: row.ticket_code,
     status: row.status,

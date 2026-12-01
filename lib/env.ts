@@ -23,7 +23,6 @@ const envSchema = z
     /** Privacy / DPO contact shown on Privacy Notice and footer. */
     CLINIC_PRIVACY_EMAIL: z.string().email().optional(),
     /** Days to retain rate_limits and audit_log rows (cron purge). Default ~6 years for ops/audit accountability — not a medical-records schedule. */
-    RETENTION_DAYS: z.coerce.number().int().min(7).max(3650).default(2190),
     /** Web Push VAPID keys — all three must be set together, or all omitted. */
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
     VAPID_PRIVATE_KEY: z.string().min(1).optional(),

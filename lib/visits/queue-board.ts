@@ -61,22 +61,12 @@ export async function listStaffQueueToday(opts?: { assessedBy?: string; doctorId
 
   const rows = data ?? [];
   return rows.filter((row) => row.status !== "with_doctor" || !opts?.doctorId || row.visits.consulting_doctor_staff_id === opts.doctorId).map((row) => {
-    const visit = row.visits as unknown as {
-      id: string;
-      patient_id: string;
-      appointment_id: string | null;
-      assigned_doctor_staff_id: string | null;
-      consulting_doctor_staff_id: string | null;
-      assessing_nurse_staff_id: string | null;
-      patients: { first_name: string; last_name: string };
-      clinic_services: { name: string } | null;
-      appointments: { preferred_doctor_staff_id: string | null } | null;
-    };
+    const visit = row.visits;
     return {
       ticketId: row.id,
       ticketCode: row.ticket_code,
       sequenceNo: row.sequence_no,
-      status: row.status as QueueTicketStatus,
+      status: row.status,
       visitId: visit.id,
       patientId: visit.patient_id,
       patientName: `${visit.patients.first_name} ${visit.patients.last_name}`,
@@ -116,7 +106,7 @@ export async function callNextTicket(
     return { ok: false, error: "Unable to call next patient.", status: 400 };
   }
   if (!data) return { ok: false, error: "No waiting patients.", status: 404 };
-  return { ok: true, ticketId: data as string };
+  return { ok: true, ticketId: data };
 }
 
 export async function progressTicket(
@@ -164,7 +154,7 @@ export async function listCompletedVisitsForPatient(
       id: v.id,
       arrivedAt: v.arrived_at,
       consultingDoctorId: v.consulting_doctor_staff_id,
-      serviceName: (v.clinic_services as unknown as { name: string } | null)?.name ?? null,
+      serviceName: v.clinic_services?.name ?? null,
     })),
   };
 }

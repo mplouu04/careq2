@@ -327,20 +327,20 @@ describe("CF-04C appointments (local integration)", () => {
     const slot = slots.find((s) => s.capacity_reserved < s.capacity_total)!;
     const patientId = await createPatient(db, "Idem");
     const key = `idem-${patientId}`;
-    const a = await bookAppointment({
-      patientId,
-      slotId: slot.id,
-      serviceId,
-      idempotencyKey: key,
-    });
-    const b = await bookAppointment({
-      patientId,
-      slotId: slot.id,
-      serviceId,
-      idempotencyKey: key,
-    });
+    const input = { patientId, slotId: slot.id, serviceId, idempotencyKey: key };
+    const [a, b] = await Promise.all([bookAppointment(input), bookAppointment(input)]);
     expect(a.ok && b.ok).toBe(true);
     if (a.ok && b.ok) expect(a.appointmentId).toBe(b.appointmentId);
+    expect(await bookAppointment(input)).toEqual(a);
+    const otherPatient = await createPatient(db, "IdemOtherOwner");
+    expect(await bookAppointment({ ...input, patientId: otherPatient })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    const { data: finalSlot, error } = await db.from("clinic_capacity_slots")
+      .select("capacity_reserved").eq("id", slot.id).single();
+    expect(error).toBeNull();
+    expect(finalSlot?.capacity_reserved).toBe(slot.capacity_reserved + 1);
   });
 
   it.skipIf(!run)("cancel releases capacity; reschedule success and failed preserves original", async () => {
@@ -511,6 +511,50 @@ describe("CF-04C appointments (local integration)", () => {
       .eq("capacity_slot_id", slotId)
       .not("status", "in", "(cancelled,no_show)");
     expect(appts ?? []).toHaveLength(1);
+  });
+
+  it.skipIf(!run)("concurrent overlapping bookings for one patient use only one slot", async () => {
+    const clients = [serviceClient(), serviceClient()];
+    const db = clients[0];
+    const { data: service, error: serviceError } = await db.from("clinic_services")
+      .select("id").eq("code", "GEN").single();
+    if (serviceError || !service) throw serviceError ?? new Error("GEN service is missing");
+    const patientId = await createPatient(db, "ConcurrentOverlappingSlots");
+    const morning = Date.parse(manilaMorningIso(13, 9).start);
+    const ranges = [17, 47].map((offset) => ({
+      service_id: service.id,
+      slot_starts_at: new Date(morning + offset * 60_000).toISOString(),
+      slot_ends_at: new Date(morning + (offset + 60) * 60_000).toISOString(),
+      capacity_total: 20,
+    }));
+    const { error: provisionError } = await db.from("clinic_capacity_slots").upsert(ranges, {
+      onConflict: "service_id,slot_starts_at,slot_ends_at",
+      ignoreDuplicates: true,
+    });
+    if (provisionError) throw provisionError;
+    const readSlots = async () => {
+      const { data, error } = await db.from("clinic_capacity_slots")
+        .select("id,capacity_reserved")
+        .eq("service_id", service.id)
+        .in("slot_starts_at", ranges.map((range) => range.slot_starts_at));
+      if (error) throw error;
+      expect(data).toHaveLength(2);
+      return data;
+    };
+    const before = await readSlots();
+    const results = await Promise.all(before.map((slot, index) =>
+      clients[index].rpc("reserve_appointment_capacity", {
+        p_slot_id: slot.id,
+        p_patient_id: patientId,
+        p_service_id: service.id,
+        p_idempotency_key: `overlap-${patientId}-${index}`,
+      }),
+    ));
+    expect(results.filter((result) => !result.error && result.data)).toHaveLength(1);
+    expect(results.filter((result) => result.error).map((result) => result.error?.message))
+      .toEqual(["patient_overlap"]);
+    const total = (slots: typeof before) => slots.reduce((sum, slot) => sum + slot.capacity_reserved, 0);
+    expect(total(await readSlots())).toBe(total(before) + 1);
   });
 
   it.skipIf(!run)("concurrent named-doctor bookings against shared capacity", async () => {

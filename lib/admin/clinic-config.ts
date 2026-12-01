@@ -193,22 +193,18 @@ export async function upsertOperatingHours(
   }>,
   audit: { userId: string; ip: string }
 ) {
-  const supabase = createServiceClient();
-  for (const day of days) {
-    if (day.weekday < 0 || day.weekday > 6) {
-      return { ok: false as const, error: "Invalid weekday", status: 400 as const };
-    }
-    const { error } = await supabase.from("clinic_operating_hours").upsert(
-      {
-        weekday: day.weekday,
-        opens_local: day.opens_local,
-        closes_local: day.closes_local,
-        is_closed: day.is_closed,
-      },
-      { onConflict: "weekday" }
-    );
-    if (error) return { ok: false as const, error: error.message, status: 400 as const };
+  if (days.some(({ weekday }) => !Number.isInteger(weekday) || weekday < 0 || weekday > 6)) {
+    return { ok: false as const, error: "Invalid weekday", status: 400 as const };
   }
+  if (new Set(days.map(({ weekday }) => weekday)).size !== days.length) {
+    return { ok: false as const, error: "Duplicate weekday", status: 400 as const };
+  }
+  if (days.length === 0) return { ok: true as const };
+  const supabase = createServiceClient();
+  const { error } = await supabase.from("clinic_operating_hours").upsert(days, {
+    onConflict: "weekday",
+  });
+  if (error) return { ok: false as const, error: error.message, status: 400 as const };
   void logAudit({
     userId: audit.userId,
     action: "operating_hours_update",
