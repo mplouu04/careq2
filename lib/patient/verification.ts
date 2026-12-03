@@ -1,16 +1,14 @@
 import { getClinicPublicInfo } from "@/lib/clinic-public";
+import { createClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
-import { sendViaMailpit } from "@/lib/email/mailpit";
-import { getEnvSafe } from "@/lib/env";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { canUseLocalMailpit, sendViaMailpit } from "@/lib/email/mailpit";
+import { getPublicSupabaseEnv } from "@/lib/supabase/public-env";
 import {
-  generateNumericCode,
   generateToken,
   hashChallenge,
   hashToken,
   normalizeEmail,
 } from "@/lib/patient/crypto";
-import { sendEmailVerificationCode } from "@/lib/email";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const PROOF_TTL_MS = 15 * 60 * 1000;
@@ -23,31 +21,22 @@ export type GenericResult =
 
 async function deliverCode(email: string, code: string): Promise<GenericResult> {
   const clinic = await getClinicPublicInfo();
-  if (isLocalCareqCleanSupabase()) {
-    const local = await sendViaMailpit({
-      to: email,
-      subject: `Your CareQ verification code for ${clinic.name}`,
-      text: `Your verification code for ${clinic.name} is ${code}. It expires in 10 minutes.`,
-    });
-    if (local.ok) return { ok: true };
-    return { ok: false, error: "Unable to send verification email.", status: 503 };
-  }
-
-  const env = getEnvSafe();
-  if (!env?.RESEND_API_KEY || !env?.RESEND_FROM_EMAIL) {
-    return { ok: false, error: "Email verification is not configured.", status: 503 };
-  }
-
-  const sent = await sendEmailVerificationCode({
+  const sent = await sendViaMailpit({
     to: email,
-    code,
-    clinicName: clinic.name,
-    clinicEmail: clinic.email,
+    subject: `Your CareQ verification code for ${clinic.name}`,
+    text: `Your verification code for ${clinic.name} is ${code}. It expires in 10 minutes.`,
   });
   if (!sent.ok) {
     return { ok: false, error: "Unable to send verification email.", status: 503 };
   }
   return { ok: true };
+}
+
+function createOtpClient() {
+  const { url, anonKey } = getPublicSupabaseEnv();
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
 }
 
 /** Prove control of an email address — does not claim a patient record. */
@@ -58,29 +47,50 @@ export async function requestEmailVerification(emailRaw: string): Promise<Generi
   }
 
   const service = createServiceClient();
+  const { data: staff, error: staffError } = await service.from("staff_profiles")
+    .select("id").eq("email", email).limit(1).maybeSingle();
+  if (staffError) return { ok: false, error: "Unable to start verification.", status: 503 };
+  if (staff) return { ok: true };
+
   const since = new Date(Date.now() - RESEND_WINDOW_MS).toISOString();
-  const { count } = await service
+  const { count, error: countError } = await service
     .from("patient_verification_sessions")
     .select("id", { count: "exact", head: true })
     .eq("purpose", "patient_portal")
     .eq("email", email)
     .gte("created_at", since);
+  if (countError) return { ok: false, error: "Unable to start verification.", status: 503 };
 
   if ((count ?? 0) >= 1) {
     // Generic success to avoid timing/enumeration signals on resend spam.
     return { ok: true };
   }
 
-  const code = generateNumericCode();
-  const challengeHash = hashChallenge(code, email);
+  let localCode: string | undefined;
+  if (canUseLocalMailpit()) {
+    const { data: issued, error: issueError } = await service.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+    });
+    localCode = issued?.properties?.email_otp;
+    if (issueError || !issued.user || !localCode || !/^\d{6}$/.test(localCode)) {
+      return { ok: false, error: "Unable to start verification.", status: 503 };
+    }
+    const { data: staffLink, error: staffLinkError } = await service.from("staff_profiles")
+      .select("id").eq("auth_user_id", issued.user.id).maybeSingle();
+    if (staffLinkError) return { ok: false, error: "Unable to start verification.", status: 503 };
+    if (staffLink) return { ok: true };
+  }
+  const challengeHash = hashChallenge(localCode ?? generateToken(), email);
   const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
 
-  await service
+  const { error: replaceError } = await service
     .from("patient_verification_sessions")
     .update({ consumed_at: new Date().toISOString() })
     .eq("purpose", "patient_portal")
     .eq("email", email)
     .is("consumed_at", null);
+  if (replaceError) return { ok: false, error: "Unable to start verification.", status: 503 };
 
   const { error } = await service.from("patient_verification_sessions").insert({
     channel: "email",
@@ -97,8 +107,9 @@ export async function requestEmailVerification(emailRaw: string): Promise<Generi
     return { ok: false, error: "Unable to start verification.", status: 500 };
   }
 
-  const delivered = await deliverCode(email, code);
-  if (!delivered.ok) return delivered;
+  if (localCode) return deliverCode(email, localCode);
+  const { error: sendError } = await createOtpClient().auth.signInWithOtp({ email });
+  if (sendError) return { ok: false, error: "Unable to send verification email.", status: 503 };
   return { ok: true };
 }
 
@@ -121,7 +132,7 @@ export async function confirmEmailVerification(
 
   const { data: session } = await service
     .from("patient_verification_sessions")
-    .select("id, attempt_count, max_attempts")
+    .select("id, attempt_count, max_attempts, challenge_hash")
     .eq("purpose", "patient_portal")
     .eq("email", email)
     .is("consumed_at", null)
@@ -138,13 +149,33 @@ export async function confirmEmailVerification(
     return { ok: false, error: "Invalid or expired code.", status: 400 };
   }
 
+  const localDelivery = canUseLocalMailpit();
+  if (localDelivery && challengeHash !== session.challenge_hash) {
+    await service.rpc("bump_patient_verification_attempt", { p_id: session.id });
+    return { ok: false, error: "Invalid or expired code.", status: 400 };
+  }
+
+  const auth = createOtpClient();
+  const { data: verified, error: verifyError } = await auth.auth.verifyOtp({
+    email,
+    token: code,
+    type: "email",
+  });
+  if (verifyError || !verified.session || !verified.user || normalizeEmail(verified.user.email ?? "") !== email) {
+    await service.rpc("bump_patient_verification_attempt", { p_id: session.id });
+    return { ok: false, error: "Invalid or expired code.", status: 400 };
+  }
+  const { error: revokeError } = await service.auth.admin.signOut(verified.session.access_token, "local");
+  if (revokeError) return { ok: false, error: "Unable to verify.", status: 503 };
+  const { data: staffLink, error: staffLinkError } = await service.from("staff_profiles")
+    .select("id").eq("auth_user_id", verified.user.id).maybeSingle();
+  if (staffLinkError) return { ok: false, error: "Unable to verify.", status: 503 };
+  if (staffLink) return { ok: false, error: "Invalid or expired code.", status: 400 };
   const { data: consumed, error: consumeError } = await service.rpc(
     "consume_patient_verification",
-    { p_id: session.id, p_challenge_hash: challengeHash }
+    { p_id: session.id, p_challenge_hash: session.challenge_hash }
   );
-
   if (consumeError || consumed !== true) {
-    await service.rpc("bump_patient_verification_attempt", { p_id: session.id });
     return { ok: false, error: "Invalid or expired code.", status: 400 };
   }
 

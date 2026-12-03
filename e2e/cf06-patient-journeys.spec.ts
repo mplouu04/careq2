@@ -20,7 +20,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
+const LOCAL = Boolean(process.env.CAREQ_TEST_DATABASE_TOKEN);
 const SHOTS = process.env.CF06_SHOTS ?? ".hallmark/screens/cf06";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -339,6 +339,11 @@ test.describe("CF-06 patient journeys", () => {
       const doctorId = randomUUID();
       const submitted: (string | null)[] = [];
       await page.route("**/api/visits/history", (route) => route.fulfill({ json: { previousConsultingDoctorId: doctorId } }));
+      await page.route(/\/api\/appointments\/availability\?.*previousDoctor=1/, async (route) => {
+        const url = new globalThis.URL(route.request().url());
+        url.searchParams.delete("previousDoctor");
+        await route.fulfill({ response: await route.fetch({ url: url.toString() }) });
+      });
       await page.route("**/api/appointments", async (route) => {
         if (route.request().method() !== "POST") return route.continue();
         const payload: { preferredDoctorStaffId: string | null } = route.request().postDataJSON();

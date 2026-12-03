@@ -1,3 +1,12 @@
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+  IF current_database() !~ '^careq_test_[a-z0-9_]+$'
+    OR to_regprocedure('public.careq_verify_test_database(text)') IS NULL THEN
+    RAISE EXCEPTION 'SQL regressions require a marked disposable CareQ database';
+  END IF;
+END;
+$$;
 BEGIN;
 
 CREATE FUNCTION pg_temp.reject_inventory_audit() RETURNS trigger LANGUAGE plpgsql AS $$

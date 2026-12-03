@@ -18,7 +18,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { createClient } from "@supabase/supabase-js";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import {
   requestEmailVerification,
   confirmEmailVerification,
@@ -58,7 +58,7 @@ loadEnvFile(path.join(ROOT, ".env.local"));
 loadEnvFile(path.join(ROOT, ".env.local.staff"));
 
 const run =
-  isLocalCareqCleanSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  disposableDatabaseRequested &&
   Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 function extractCode(text: string | undefined): string | null {

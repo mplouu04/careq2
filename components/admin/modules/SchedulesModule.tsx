@@ -19,7 +19,7 @@ export function SchedulesModule() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const res = await fetch("/api/admin/schedules");
+    const res = await fetch("/api/admin/schedules?view=hours");
     const body = (await res.json()) as {
       hours?: HourRow[];
       error?: string;
@@ -80,9 +80,9 @@ export function SchedulesModule() {
           <h2 className="text-title-md text-foreground">Operating hours</h2>
           <div className="space-y-3">
             {hours.map((h) => (
-              <div key={h.weekday} className="grid gap-3 border-b border-border py-3 sm:grid-cols-[8rem_1fr_1fr_auto]">
-                <p className="text-body-sm font-medium text-foreground">{h.day_name}</p>
-                <div>
+              <div key={h.weekday} className="flex flex-wrap items-end gap-3 border-b border-border py-3">
+                <p className="w-full self-start text-body-sm font-medium text-foreground lg:w-32">{h.day_name}</p>
+                <div className="min-w-0 flex-1 basis-40">
                   <FormLabel htmlFor={`open-${h.weekday}`}>Opens</FormLabel>
                   <input
                     id={`open-${h.weekday}`}
@@ -94,7 +94,7 @@ export function SchedulesModule() {
                     className="flex h-10 w-full rounded-md border border-input bg-card px-3 text-body-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1 basis-40">
                   <FormLabel htmlFor={`close-${h.weekday}`}>Closes</FormLabel>
                   <input
                     id={`close-${h.weekday}`}
@@ -106,7 +106,7 @@ export function SchedulesModule() {
                     className="flex h-10 w-full rounded-md border border-input bg-card px-3 text-body-sm"
                   />
                 </div>
-                <label className="flex items-end gap-2 pb-2 text-body-sm">
+                <label className="flex min-h-10 items-center gap-2 text-body-sm">
                   <input
                     type="checkbox"
                     checked={h.is_closed}

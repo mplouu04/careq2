@@ -1,123 +1,62 @@
 import { test, expect } from "@playwright/test";
+import { loginFixtureStaff } from "./staff-session-fixture";
 
-const ADMIN_EMAIL = process.env.SMOKE_ADMIN_EMAIL ?? "admin@clinic.com";
-const ADMIN_PASSWORD = process.env.SMOKE_ADMIN_PASSWORD ?? "admin123";
-
-const LIVE_AUTH =
-  !!process.env.SMOKE_ADMIN_EMAIL &&
-  process.env.SMOKE_ADMIN_EMAIL !== "admin@clinic.com";
-
-async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login");
-  await page.getByLabel(/email address/i).fill(ADMIN_EMAIL);
-  await page.locator("#loginPassword").fill(ADMIN_PASSWORD);
-  await page.getByRole("button", { name: /login/i }).click();
-  await page.waitForURL(/\/dashboard/, { timeout: 20000 });
-}
-
-test.describe.configure({ mode: "serial" });
-
-test.describe("Smoke §9 — Dashboard", () => {
-  test.skip(!LIVE_AUTH, "requires live Supabase credentials (set SMOKE_ADMIN_EMAIL)");
-  test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
-  });
-
-  test("9.1 dashboard loads analytics and queue columns", async ({ page }) => {
-    await expect(page.getByText(/^served$/i).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Waiting Room" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /call next/i })).toBeVisible();
-  });
-
-  test("9.8 admin sees reset queue control", async ({ page }) => {
-    await expect(page.getByRole("button", { name: /reset queue/i })).toBeVisible();
-  });
-});
-
-test.describe("Smoke §10–15 — Admin panel", () => {
-  test.skip(!LIVE_AUTH, "requires live Supabase credentials (set SMOKE_ADMIN_EMAIL)");
-  test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
+test.describe("Staff and administrator smoke", () => {
+  test("administrator can open clinic management, display pairing, and audit history", async ({ page }) => {
+    await loginFixtureStaff(page, "admin");
     await page.goto("/admin");
-    await page.waitForURL(/\/admin/, { timeout: 20000 });
-    await expect(page.getByRole("heading", { name: /admin panel/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+    const admin = page.getByRole("navigation", { name: "Administrator" });
+    await admin.getByRole("link", { name: "Staff", exact: true }).click();
+    await expect(page.getByRole("cell", { name: "fictional.admin@careq.local" })).toBeVisible();
+    await admin.getByRole("link", { name: "Services", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Services", exact: true })).toBeVisible();
+    await admin.getByRole("link", { name: "Display", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Pair or revoke screens" })).toBeVisible();
+    await admin.getByRole("link", { name: "Audit history", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Audit history", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /purge old records/i })).toHaveCount(0);
+    expect((await page.request.delete("/api/queue/actions")).status()).toBe(410);
   });
 
-  test("10.1 staff tab lists staff", async ({ page }) => {
-    await page.getByRole("button", { name: /^staff$/i }).click();
-    await expect(page.getByText(ADMIN_EMAIL)).toBeVisible();
+  test("administrator cannot reset queues or open the reception appointment desk", async ({ page }) => {
+    await loginFixtureStaff(page, "admin");
+    await page.goto("/dashboard/appointments");
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("button", { name: /reset queue|call next/i })).toHaveCount(0);
+    expect((await page.request.post("/api/queue/actions", { data: { action: "reset" } })).status()).toBe(410);
   });
 
-  test("10.3 short password blocked on add staff", async ({ page }) => {
-    await page.getByRole("button", { name: /^staff$/i }).click();
-    await page.locator('input[name="firstName"]').fill("Short");
-    await page.locator('input[name="lastName"]').fill("Pass");
-    await page.locator('input[name="email"]').fill(`shortpw_${Date.now()}@test.com`);
-    await page.locator('input[name="password"]').fill("short");
-    await page.getByRole("button", { name: /create staff account/i }).click();
-    const password = page.locator('input[name="password"]');
-    await expect(password).toHaveJSProperty("validity.valid", false);
+  test("staff account creation rejects a short password in the form and API", async ({ page }) => {
+    await loginFixtureStaff(page, "admin");
+    await page.goto("/admin/staff");
+    const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "Add staff" }) });
+    const password = form.getByLabel("Password");
+    await expect(password).toHaveAttribute("minlength", "8");
+    const data = {
+      action: "register",
+      firstName: "Short",
+      lastName: "Password",
+      email: `short-password.${Date.now()}@example.test`,
+      password: "short",
+      role: "receptionist",
+    };
+    const response = await page.request.post("/api/admin/staff", { data });
+    expect(response.status()).toBe(400);
+    const staff = await page.request.get("/api/admin/staff");
+    expect(staff.ok()).toBe(true);
+    expect((await staff.json()).staff).not.toEqual(expect.arrayContaining([expect.objectContaining({ email: data.email })]));
   });
 
-  test("11.1 appointment types tab visible", async ({ page }) => {
-    await page.getByRole("button", { name: /appointment types/i }).click();
-    await expect(page.getByRole("heading", { name: /appointment types/i })).toBeVisible();
-  });
-
-  test("13.1 display screens tab lists screens", async ({ page }) => {
-    await page.getByRole("button", { name: /display screens/i }).click();
-    await expect(page.getByRole("heading", { name: /add display screen/i })).toBeVisible();
-  });
-
-  test("14.1 appointments tab shows upcoming list", async ({ page }) => {
-    await page.getByRole("button", { name: /^appointments$/i }).click();
-    await expect(page.getByRole("heading", { name: /appointments/i })).toBeVisible();
-  });
-
-  test("15.1 data tab has purge control", async ({ page }) => {
-    await page.getByRole("button", { name: /^data$/i }).click();
-    await expect(page.getByRole("button", { name: /purge old records/i })).toBeVisible();
-  });
-});
-
-test.describe("Smoke §16 — Security", () => {
-  test("16.1 unauthenticated dashboard redirects to login", async ({ page }) => {
+  test("unauthenticated dashboard requests go to sign-in", async ({ page }) => {
     await page.goto("/dashboard");
-    await page.waitForURL(/\/login/, { timeout: 10000 });
-    expect(page.url()).toContain("/login");
+    await expect(page).toHaveURL(/\/login/);
   });
 
-  test("16.2 non-admin cannot access admin panel", async ({ page, request }) => {
-    test.skip(!LIVE_AUTH, "requires live Supabase credentials (set SMOKE_ADMIN_EMAIL)");
-    const staffEmail = `e2e_staff_${Date.now()}@test.com`;
-    const staffPassword = "password123";
-
-    await loginAsAdmin(page);
-    const cookies = await page.context().cookies();
-    const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-
-    const createRes = await request.post("/api/admin/staff", {
-      headers: { Cookie: cookieHeader, "Content-Type": "application/json" },
-      data: {
-        action: "register",
-        firstName: "E2E",
-        lastName: "Staff",
-        email: staffEmail,
-        password: staffPassword,
-        role: "receptionist",
-      },
-    });
-    expect(createRes.ok()).toBeTruthy();
-
-    await page.context().clearCookies();
-    await page.goto("/login");
-    await page.getByLabel(/email address/i).fill(staffEmail);
-    await page.locator("#loginPassword").fill(staffPassword);
-    await page.getByRole("button", { name: /login/i }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 20000 });
-
+  test("receptionist cannot open the administrator workspace or staff API", async ({ page }) => {
+    await loginFixtureStaff(page, "reception");
     await page.goto("/admin");
-    await page.waitForURL(/\/dashboard/, { timeout: 10000 });
-    expect(page.url()).not.toContain("/admin");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect((await page.request.get("/api/admin/staff")).status()).toBe(403);
   });
 });

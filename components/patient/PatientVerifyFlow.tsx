@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -347,7 +349,7 @@ export function PatientVerifyFlow() {
           }}>
             Use previous email
           </Button>
-          <p><a href="/#help-heading" className="text-primary underline">Get help from reception</a></p>
+          <p><Link href="/#help-heading" className="text-primary underline">Get help from reception</Link></p>
         </section>
       )}
 

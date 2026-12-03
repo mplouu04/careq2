@@ -54,11 +54,13 @@ test.describe("Public pages smoke", () => {
     await expect(page.getByRole("heading", { name: /terms/i })).toBeVisible();
   });
 
-  test("queue display board loads", async ({ page }) => {
+  test("unpaired visitors see display setup and cannot read queue data", async ({ page }) => {
     await page.goto("/queue");
-    await expect(page.getByRole("heading", { name: /now serving/i })).toBeVisible({
+    await expect(page.getByRole("heading", { name: /pair this waiting-room screen/i })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole("heading", { name: /now serving/i })).toHaveCount(0);
+    expect((await page.request.get("/api/queue/public")).status()).toBe(403);
   });
 
   test("login page loads staff sign-in form", async ({ page }) => {

@@ -1,3 +1,12 @@
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+  IF current_database() !~ '^careq_test_[a-z0-9_]+$'
+    OR to_regprocedure('public.careq_verify_test_database(text)') IS NULL THEN
+    RAISE EXCEPTION 'SQL regressions require a marked disposable CareQ database';
+  END IF;
+END;
+$$;
 -- CF-03 local integrity/security checks. Run against disposable local DB only.
 -- Expect: all assertions raise on failure; ends with SELECT 'cf03_ok'.
 

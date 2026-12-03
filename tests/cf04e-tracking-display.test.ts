@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import { confirmArrival } from "@/lib/visits/arrival";
 import { countPatientsAhead, getPatientTrackPayload } from "@/lib/visits/tracking";
 import { listStaffQueueToday } from "@/lib/visits/queue-board";
@@ -25,7 +25,7 @@ loadEnvFile(path.join(ROOT, ".env.local"));
 loadEnvFile(path.join(ROOT, ".env.local.staff"));
 
 const run =
-  isLocalCareqCleanSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  disposableDatabaseRequested &&
   Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 function db(): SupabaseClient {
@@ -83,7 +83,7 @@ describe("CF-04E tracking and display", () => {
 
   it("bounded poll hook prevents overlapping in-flight requests", () => {
     const src = fs.readFileSync(path.join(ROOT, "lib/hooks/useBoundedPoll.ts"), "utf8");
-    expect(src).toMatch(/inFlight/);
+    expect(src).toMatch(/if \(abortRef\.current\)/);
     expect(src).toMatch(/AbortController/);
     expect(src).toMatch(/visibilitychange/);
     expect(src).toMatch(/generationRef/);

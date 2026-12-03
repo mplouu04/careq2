@@ -20,7 +20,7 @@ export function PatientTrackView() {
     return <LoadingState label="Checking your place…" className="py-2" />;
   }
 
-  if (error === "Unauthorized" || (data === null && connection === "offline")) {
+  if (error === "Unauthorized") {
     return (
       <div className="space-y-4">
         <p className="text-body-md text-foreground">
@@ -32,6 +32,9 @@ export function PatientTrackView() {
         </Link>
       </div>
     );
+  }
+  if (connection === "offline") {
+    return <FormWarning>Live queue status is unavailable. Reconnecting…</FormWarning>;
   }
 
   if (data?.empty) {
@@ -45,11 +48,9 @@ export function PatientTrackView() {
 
   return (
     <div className="space-y-5">
-      {(connection === "stale" || connection === "offline") && (
+      {connection === "stale" && (
         <FormWarning>
-          {connection === "offline"
-            ? "Updates paused. Reconnecting…"
-            : "Connection is slow. Showing the last known status."}
+          Connection is slow. Showing the last known status.
         </FormWarning>
       )}
       {/* Only the patient-facing status is live; the connection line below is not announced. */}

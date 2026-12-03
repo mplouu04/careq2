@@ -1,7 +1,6 @@
-import { getClinicOperatingHours, summarizeClinicHours } from "@/lib/clinic-hours";
+import type { summarizeClinicHours } from "@/lib/clinic-hours";
 
-export async function ClinicStatusBar() {
-  const { status, groups } = summarizeClinicHours(await getClinicOperatingHours().catch(() => []));
+export function ClinicStatusBar({ status, groups }: ReturnType<typeof summarizeClinicHours>) {
 
   return (
     <section aria-labelledby="clinic-hours-heading" className="careq-card space-y-3 p-4 md:p-5">

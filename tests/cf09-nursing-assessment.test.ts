@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import { confirmArrival } from "@/lib/visits/arrival";
 import { getAssessment, writeAssessment, type AssessmentFields } from "@/lib/visits/assessment";
 import { getPublicDisplayPayload } from "@/lib/visits/public-display";
@@ -22,7 +22,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
 }
 
 const run =
-  isLocalCareqCleanSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  disposableDatabaseRequested &&
   Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 const CLINICAL_KEYS =

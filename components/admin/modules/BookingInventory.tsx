@@ -5,11 +5,19 @@ import { CareqButton, FormError, FormInput, FormLabel, LoadingState } from "@/co
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 
+type InventoryList = "windows" | "leave" | "slots";
+type InventoryPages = Record<InventoryList, number>;
+const firstPages: InventoryPages = { windows: 1, leave: 1, slots: 1 };
+const emptyScheduleFilter = { doctorId: "", scheduleDate: "" };
+
 type ScheduleData = {
   timezone: string;
   doctors: { id: string; first_name: string; last_name: string }[];
+  scheduleDoctors: { id: string; first_name: string; last_name: string }[];
   services: { id: string; name: string; default_duration_minutes: number }[];
-  availability: { id: string; doctorName: string; startsAt: string; endsAt: string; isActive: boolean }[];
+  availability: { id: string; doctorName: string; startsAt: string; endsAt: string;
+    serviceName: string | null; roomName: string | null; capacity: number | null }[];
+  hasMore: Record<InventoryList, boolean>;
   leave: { id: string; starts_at: string; ends_at: string; staff_profiles: { first_name: string; last_name: string } }[];
   slots: {
     id: string; slot_starts_at: string; slot_ends_at: string; capacity_total: number;
@@ -37,13 +45,22 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ action: string; id: string; label: string } | null>(null);
   const [serviceId, setServiceId] = useState("");
+  const [pages, setPages] = useState(firstPages);
+  const [scheduleFilter, setScheduleFilter] = useState(emptyScheduleFilter);
   const removalTrigger = useRef<HTMLButtonElement | null>(null);
   const keepEntry = useRef<HTMLButtonElement>(null);
 
-  const load = useCallback(async () => {
-    const response = await fetch("/api/admin/schedules");
+  const load = useCallback(async (requested = firstPages, filter = emptyScheduleFilter) => {
+    const query = new URLSearchParams({
+      windows: String(requested.windows), leave: String(requested.leave), slots: String(requested.slots),
+    });
+    if (filter.doctorId) query.set("doctorId", filter.doctorId);
+    if (filter.scheduleDate) query.set("scheduleDate", filter.scheduleDate);
+    const response = await fetch(`/api/admin/schedules?${query}`);
     if (!response.ok) throw new Error("Unable to load scheduling configuration.");
     setData(await response.json());
+    setPages(requested);
+    setScheduleFilter(filter);
   }, []);
 
   useEffect(() => { void load().catch(() => setError("Unable to load scheduling configuration.")); }, [load]);
@@ -63,7 +80,11 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
       }
       setConfirm(null);
       setNotice("Changes saved.");
-      await load();
+      const nextPages = { ...pages };
+      if (change.action === "availability_remove" && data?.availability.length === 1) nextPages.windows = Math.max(1, pages.windows - 1);
+      if (change.action === "leave_remove" && data?.leave.length === 1) nextPages.leave = Math.max(1, pages.leave - 1);
+      if (change.action === "slot_remove" && data?.slots.length === 1) nextPages.slots = Math.max(1, pages.slots - 1);
+      await load(nextPages, scheduleFilter).catch(() => setError("Changes were saved, but the inventory could not be refreshed."));
       return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Unable to save changes.");
@@ -71,6 +92,47 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function turnPage(list: InventoryList, direction: number) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await load({ ...pages, [list]: pages[list] + direction }, scheduleFilter);
+    } catch {
+      setError("Unable to load the requested page.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function filterSchedules(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      await load({ ...pages, windows: 1 }, {
+        doctorId: String(fields.get("doctorId") ?? ""),
+        scheduleDate: String(fields.get("scheduleDate") ?? ""),
+      });
+    } catch {
+      setError("Unable to filter doctor schedules.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function pageControls(list: InventoryList, label: string) {
+    if (!data || (pages[list] === 1 && !data.hasMore[list])) return null;
+    return (
+      <nav aria-label={label} className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" disabled={busy || pages[list] === 1} onClick={() => void turnPage(list, -1)}>Previous</Button>
+        <span aria-live="polite">Page {pages[list]}</span>
+        <Button variant="outline" disabled={busy || !data.hasMore[list]} onClick={() => void turnPage(list, 1)}>Next</Button>
+      </nav>
+    );
   }
 
   async function submit(event: FormEvent<HTMLFormElement>, action: string, id?: string) {
@@ -90,6 +152,8 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
   const format = (value: string) => new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium", timeStyle: "short", timeZone: data?.timezone,
   }).format(new Date(value));
+  const dateFormat = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: data?.timezone });
+  const timeFormat = new Intl.DateTimeFormat("en-PH", { timeStyle: "short", timeZone: data?.timezone });
   const doctorSelect = data && (
     <label className="grid gap-1 text-body-sm">
       Doctor
@@ -126,7 +190,7 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
         <>
           <details className="space-y-3 border-b border-border pb-3">
             <summary className="cursor-pointer py-2 font-medium">Add working hours</summary>
-            <p className="text-body-sm text-muted-foreground">Add future working windows within this date range. Existing overlapping windows are kept.</p>
+            <p className="text-body-sm text-muted-foreground">An overlap for this doctor blocks the whole submission.</p>
             <form onSubmit={(event) => void submit(event, "availability_add")} className={formClass}>
               {doctorSelect}
               <Field name="from" label="First date" type="date" />
@@ -165,18 +229,50 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
               </li>
             ))}
           </ul>
-          <h3 className="font-medium">Future working windows</h3>
-          {!data.availability.some((item) => item.isActive && Date.parse(item.startsAt) > Date.now()) && <p className="text-body-sm text-muted-foreground">No future working windows listed.</p>}
-          <ul className="divide-y divide-border">
-            {data.availability.filter((item) => item.isActive && Date.parse(item.startsAt) > Date.now()).map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-body-sm">
-                <span>{item.doctorName}, {format(item.startsAt)} to {format(item.endsAt)}</span>
-                <Button variant="outline" type="button" disabled={busy} onClick={(event) => { removalTrigger.current = event.currentTarget; setConfirm({
-                  action: "availability_remove", id: item.id, label: "Remove this working window? Existing bookings may block the change.",
-                }); }}>Remove window</Button>
-              </li>
-            ))}
-          </ul>
+          {pageControls("leave", "Leave pages")}
+          <h3 id="doctor-schedules-title" className="font-medium">Doctor schedules</h3>
+          <form aria-label="Filter doctor schedules" onSubmit={(event) => void filterSchedules(event)} className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-body-sm">
+              Filter by doctor
+              <select name="doctorId" className={selectClass} defaultValue={scheduleFilter.doctorId} disabled={busy}>
+                <option value="">All doctors</option>
+                {data.scheduleDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.first_name} {doctor.last_name}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-body-sm">
+              Filter by date
+              <FormInput name="scheduleDate" type="date" defaultValue={scheduleFilter.scheduleDate} disabled={busy} />
+            </label>
+            <Button variant="outline" type="submit" disabled={busy}>Apply filters</Button>
+          </form>
+          {!data.availability.length ? <p className="text-body-sm text-muted-foreground">No future schedules match these filters.</p> : (
+            <div className="overflow-x-auto" role="region" aria-labelledby="doctor-schedules-title" tabIndex={0}>
+              <table className="w-full min-w-[34rem] text-left text-body-sm" aria-labelledby="doctor-schedules-title">
+                <thead className="border-b border-border">
+                  <tr>{["Doctor", "Date", "Time", "Details", "Action"].map((heading) => <th key={heading} scope="col" className="p-2 font-medium">{heading}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {data.availability.map((item) => {
+                    const start = new Date(item.startsAt);
+                    const end = new Date(item.endsAt);
+                    const startDate = dateFormat.format(start);
+                    const endDate = dateFormat.format(end);
+                    return <tr key={item.id}>
+                      <th scope="row" className="p-2 font-medium">{item.doctorName}</th>
+                      <td className="p-2">{startDate === endDate ? startDate : `${startDate} to ${endDate}`}</td>
+                      <td className="p-2 tabular-nums">{timeFormat.format(start)} to {timeFormat.format(end)}</td>
+                      <td className="p-2">{[item.serviceName, item.roomName, item.capacity === null ? null : `Capacity ${item.capacity}`].filter(Boolean).join(", ") || "All services"}</td>
+                      <td className="p-2"><Button variant="outline" type="button" disabled={busy} onClick={(event) => {
+                        removalTrigger.current = event.currentTarget;
+                        setConfirm({ action: "availability_remove", id: item.id, label: "Remove this working window? Existing bookings may block the change." });
+                      }}>Remove window</Button></td>
+                    </tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pageControls("windows", "Working window pages")}
         </>
       )}
       {data && mode === "capacity" && (
@@ -214,6 +310,7 @@ export function BookingInventory({ mode }: { mode: "doctors" | "capacity" }) {
               </li>
             ))}
           </ul>
+          {pageControls("slots", "Capacity slot pages")}
         </>
       )}
     </section>

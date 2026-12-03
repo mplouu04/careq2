@@ -1,6 +1,6 @@
 /**
  * API-level smoke tests for SMOKE_CHECKLIST sections 1–8.
- * Run: node scripts/smoke-sections-1-8.mjs
+ * Archived smoke checklist. Use the guarded Playwright suites for live regressions.
  */
 const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3000";
 
@@ -349,4 +349,4 @@ async function main() {
   }
 }
 
-main();
+throw new Error("This legacy smoke runner is archived. Use npm run test:e2e with a marked disposable database.");

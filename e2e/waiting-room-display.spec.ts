@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { PublicDisplayTicket } from "../lib/visits/public-display";
 import { displayFixtureDb, localDisplayFixtures, pairFixture } from "./display-fixtures";
 
@@ -57,13 +58,20 @@ test.describe("Waiting-room display", () => {
   });
 
   test("administrator can pair a screen once and revocation blocks subsequent polls", async ({ page, browser, baseURL }) => {
+    test.setTimeout(90_000);
     await page.context().clearCookies();
     const admin = await browser.newContext({ baseURL });
     try {
-      const login = await admin.request.post("/api/auth/login", {
-        data: { email: "fictional.admin@careq.local", password: process.env.STAFF_LOCAL_PASSWORD },
-      });
-      expect(login.status()).toBe(200);
+      let status = 0;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const login = await admin.request.post("/api/auth/login", {
+          data: { email: "fictional.admin@careq.local", password: process.env.STAFF_LOCAL_PASSWORD },
+        });
+        status = login.status();
+        if (status !== 429) break;
+        if (attempt < 5) await delay(12_000);
+      }
+      expect(status).toBe(200);
       expect((await admin.request.get("/api/queue/public")).status()).toBe(200);
       const setup = await admin.newPage();
       await setup.goto("/queue?setup=1");

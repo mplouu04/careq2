@@ -17,7 +17,7 @@ function walkTsFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === ".next") continue;
+      if (["node_modules", ".next", ".hallmark", ".git"].includes(entry.name)) continue;
       walkTsFiles(full, acc);
     } else if (/\.(tsx?|jsx?|mjs)$/.test(entry.name)) {
       acc.push(full);

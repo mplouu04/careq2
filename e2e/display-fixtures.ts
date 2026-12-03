@@ -9,8 +9,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
   if (existsSync(file)) loadEnvFile(file);
 }
 
-export const localDisplayFixtures = /^http:\/\/(localhost|127\.0\.0\.1):54321\/?$/
-  .test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "") && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+export const localDisplayFixtures = Boolean(process.env.CAREQ_TEST_DATABASE_TOKEN) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 export function displayFixtureDb() {
   if (!localDisplayFixtures) throw new Error("Display fixtures require the isolated local stack");

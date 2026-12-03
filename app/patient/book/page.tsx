@@ -1,12 +1,16 @@
-import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
+import { getClinicSnapshot } from "@/lib/clinic-snapshot";
+import { ClinicRefresh } from "@/components/patient/ClinicRefresh";
 import { Suspense } from "react";
 import { CareqCard, LoadingState, PageHeader } from "@/components/careq";
 import { PatientBookingFlow } from "@/components/patient/PatientBookingFlow";
 
+export const dynamic = "force-dynamic";
+
 export default async function PatientBookPage() {
-  const clinic = await getClinicPublicInfoForRender();
+  const { clinic, revision } = await getClinicSnapshot(true);
   return (
     <>
+      <ClinicRefresh revision={revision} brandOnly />
       <PageHeader
         title="Book a visit"
         subtitle="Choose a clinic time that works for you. You do not need to pick a doctor."

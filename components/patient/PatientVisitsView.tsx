@@ -14,6 +14,7 @@ import {
   type QueueStatusVariant,
 } from "@/components/careq";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
 
 type AppointmentRow = {
   id: string;
@@ -63,7 +64,6 @@ function bucket(status: string): "upcoming" | "active" | "completed" | "cancelle
 export function PatientVisitsView() {
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
-  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -71,19 +71,15 @@ export function PatientVisitsView() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [newSlotId, setNewSlotId] = useState("");
 
-  async function refresh() {
-    const listRes = await fetch("/api/appointments", { headers });
-    if (listRes.ok) {
-      const body = (await listRes.json()) as { appointments: AppointmentRow[] };
-      setAppointments(body.appointments ?? []);
-    }
-  }
+  const appointmentFeed = useBoundedPoll<{ appointments: AppointmentRow[] }>("/api/appointments", {
+    enabled: authed, intervalMs: 20_000, requestTimeoutMs: 5_000,
+  });
+  const appointments = appointmentFeed.data?.appointments ?? [];
 
   useEffect(() => {
     void (async () => {
-      const session = await fetch("/api/patient/session", { headers });
-      setAuthed(session.ok);
-      if (session.ok) await refresh();
+      const session = await fetch("/api/patient/session", { headers }).catch(() => null);
+      setAuthed(Boolean(session?.ok));
       setReady(true);
     })();
   }, []);
@@ -120,7 +116,7 @@ export function PatientVisitsView() {
         return;
       }
       setCancelId(null);
-      await refresh();
+      appointmentFeed.refresh();
     } finally {
       setLoading(false);
     }
@@ -147,7 +143,7 @@ export function PatientVisitsView() {
         return;
       }
       setRescheduleId(null);
-      await refresh();
+      appointmentFeed.refresh();
     } finally {
       setLoading(false);
     }
@@ -155,7 +151,7 @@ export function PatientVisitsView() {
 
   if (!ready) return <LoadingState label="Loading your visits…" className="py-2" />;
 
-  if (!authed) {
+  if (!authed || appointmentFeed.error === "Unauthorized") {
     return (
       <div className="space-y-4">
         <p className="text-body-md text-foreground">
@@ -170,6 +166,9 @@ export function PatientVisitsView() {
       </div>
     );
   }
+  if (!appointmentFeed.data) return appointmentFeed.error
+    ? <FormError message="Unable to load visits. Reconnecting…" />
+    : <LoadingState label="Loading your visits…" className="py-2" />;
 
   const groups = {
     upcoming: appointments.filter((a) => bucket(a.status) === "upcoming"),

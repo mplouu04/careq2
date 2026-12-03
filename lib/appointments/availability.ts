@@ -135,3 +135,38 @@ export async function listActiveServices() {
   if (error) throw error;
   return data ?? [];
 }
+
+/** Advisory availability for the authenticated patient's previous doctor on the selected day. */
+export async function withPreviousDoctorAvailability(slots: PublicSlot[], doctorId: string | null) {
+  if (!slots.length) return [];
+  if (!doctorId) return slots.map((slot) => ({ ...slot, previousDoctorAvailable: false }));
+  const service = createServiceClient();
+  const first = slots[0].startsAt;
+  const last = slots.reduce((end, slot) => slot.endsAt > end ? slot.endsAt : end, first);
+  const [doctor, windows, leave, bookings] = await Promise.all([
+    service.from("staff_profiles").select("id").eq("id", doctorId).eq("role", "doctor").eq("is_active", true).maybeSingle(),
+    service.from("doctor_availability").select("service_id,starts_at,ends_at,capacity_override")
+      .eq("doctor_staff_id", doctorId).eq("is_active", true).lt("starts_at", last).gt("ends_at", first),
+    service.from("doctor_unavailable_periods").select("starts_at,ends_at")
+      .eq("doctor_staff_id", doctorId).lt("starts_at", last).gt("ends_at", first),
+    service.from("appointments").select("capacity_slot_id,clinic_capacity_slots!inner(slot_starts_at)")
+      .eq("preferred_doctor_staff_id", doctorId)
+      .gte("clinic_capacity_slots.slot_starts_at", first).lt("clinic_capacity_slots.slot_starts_at", last)
+      .not("status", "in", "(cancelled,no_show)"),
+  ]);
+  for (const result of [doctor, windows, leave, bookings]) if (result.error) throw result.error;
+  const countBySlot = new Map<string, number>();
+  for (const { capacity_slot_id } of bookings.data ?? []) {
+    countBySlot.set(capacity_slot_id, (countBySlot.get(capacity_slot_id) ?? 0) + 1);
+  }
+  return slots.map((slot) => {
+    const start = Date.parse(slot.startsAt);
+    const end = Date.parse(slot.endsAt);
+    const matching = (windows.data ?? []).filter((window) =>
+      (!window.service_id || window.service_id === slot.serviceId) &&
+      Date.parse(window.starts_at) <= start && Date.parse(window.ends_at) >= end);
+    const capacity = matching.length ? Math.max(...matching.map((window) => window.capacity_override ?? 0)) || 1 : 0;
+    const unavailable = (leave.data ?? []).some((period) => Date.parse(period.starts_at) < end && Date.parse(period.ends_at) > start);
+    return { ...slot, previousDoctorAvailable: Boolean(doctor.data && !unavailable && (countBySlot.get(slot.id) ?? 0) < capacity) };
+  });
+}

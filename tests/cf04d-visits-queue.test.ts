@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import { confirmArrival, signalPatientArrival } from "@/lib/visits/arrival";
 import { bookAppointment } from "@/lib/appointments/booking";
 import type { StaffSession } from "@/lib/auth/staff";
@@ -20,7 +20,7 @@ loadEnvFile(path.join(ROOT, ".env.local"));
 loadEnvFile(path.join(ROOT, ".env.local.staff"));
 
 const run =
-  isLocalCareqCleanSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  disposableDatabaseRequested &&
   Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 function db(): SupabaseClient {
@@ -279,14 +279,20 @@ describe("CF-04D arrival visits queue (local integration)", () => {
 
     // Preference follow-up booking against verified previous doctor
     const { start: s2, end: e2 } = manilaSlot(15, 10);
-    await client.from("doctor_availability").insert({
+    const followUpWindow = {
       doctor_staff_id: doctor().staff.id,
       service_id: svc!.id,
       starts_at: s2,
       ends_at: e2,
       capacity_override: 2,
       is_active: true,
-    });
+    };
+    const currentWindow = await client.from("doctor_availability").select("id").match(followUpWindow).limit(1).maybeSingle();
+    if (currentWindow.error) throw currentWindow.error;
+    if (!currentWindow.data) {
+      const inserted = await client.from("doctor_availability").insert(followUpWindow);
+      expect(inserted.error).toBeNull();
+    }
     const { data: existing2 } = await client
       .from("clinic_capacity_slots")
       .select("id")

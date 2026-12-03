@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader, LoadingState, FormError } from "@/components/careq";
+import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
 
 type Counts = {
   activeStaff: number;
@@ -12,33 +12,10 @@ type Counts = {
 };
 
 export function OverviewModule() {
-  const [counts, setCounts] = useState<Counts | null>(null);
-  const [timezone, setTimezone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/admin/overview");
-        const body = (await res.json()) as {
-          counts?: Counts;
-          timezone?: string | null;
-          error?: string;
-        };
-        if (!res.ok) throw new Error(body.error ?? "Unable to load overview");
-        if (!cancelled) {
-          setCounts(body.counts ?? null);
-          setTimezone(body.timezone ?? null);
-        }
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unable to load overview");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data, error } = useBoundedPoll<{ counts: Counts; timezone: string | null }>("/api/admin/overview", {
+    intervalMs: 30_000, maxBackoffMs: 120_000, requestTimeoutMs: 5_000,
+  });
+  const { counts, timezone } = error ? {} : data ?? {};
 
   return (
     <div>
@@ -46,7 +23,7 @@ export function OverviewModule() {
         title="Overview"
         subtitle="Clinic configuration home. Patient registration, booking assistance and arrival confirmation stay on the reception desk."
       />
-      {error && <FormError message={error} />}
+      {error && <FormError message="Unable to refresh overview. Reconnecting…" />}
       {!counts && !error && <LoadingState label="Loading overview…" />}
       {counts && (
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

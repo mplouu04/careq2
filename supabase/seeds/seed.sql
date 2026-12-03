@@ -1,6 +1,17 @@
 -- CF-03 fictional development fixtures.
 -- Local disposable environments only. Not part of production migrations.
 
+BEGIN;
+DO $$
+BEGIN
+  IF current_database() !~ '^careq_test_[a-z0-9_]+$'
+    OR to_regprocedure('public.careq_verify_test_database(text)') IS NULL THEN
+    RAISE EXCEPTION 'Fictional seeds require a marked disposable CareQ database';
+  END IF;
+  PERFORM pg_advisory_xact_lock(1028, 1);
+END;
+$$;
+
 -- Fictional staff profiles (no auth passwords embedded).
 INSERT INTO staff_profiles (id, role, first_name, last_name, email, is_active)
 VALUES
@@ -159,3 +170,5 @@ UPDATE queue_tickets
 SET status = 'called', called_at = COALESCE(called_at, now())
 WHERE visit_id = '30000000-0000-4000-8000-000000000001'::UUID
   AND status = 'waiting';
+
+COMMIT;

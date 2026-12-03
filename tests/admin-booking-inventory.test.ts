@@ -1,12 +1,39 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createServiceClient } from "@/lib/supabase/service";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import { listAvailableSlots } from "@/lib/appointments/availability";
 import { fromZonedTime } from "date-fns-tz";
 import type { Json } from "@/types/database";
 
-describe.skipIf(!isLocalCareqCleanSupabase() || !process.env.SUPABASE_SERVICE_ROLE_KEY)("administrator booking inventory", () => {
+describe.skipIf(!disposableDatabaseRequested || !process.env.SUPABASE_SERVICE_ROLE_KEY)("administrator booking inventory", () => {
+  it("serializes duplicate windows and rejects a partly overlapping batch without writes", async () => {
+    const db = createServiceClient();
+    const admin = await db.from("staff_profiles").select("id").eq("role", "admin").eq("is_active", true).limit(1).single();
+    const doctor = await db.from("staff_profiles").insert({
+      first_name: "Fictional", last_name: "Overlap", role: "doctor", email: `overlap.${randomUUID()}@example.test`,
+    }).select("id").single();
+    if (admin.error || doctor.error) throw admin.error ?? doctor.error;
+    const day = new Date(Date.now() + 9 * 86400_000);
+    const date = day.toISOString().slice(0, 10);
+    const through = new Date(day.getTime() + 7 * 86400_000).toISOString().slice(0, 10);
+    const input = { action: "availability_add", doctorId: doctor.data.id,
+      from: date, through: date, opens: "09:00", closes: "10:00", weekdays: [day.getUTCDay()] };
+    const submit = (p_change: Json) => db.rpc("manage_booking_inventory", { p_actor: admin.data.id, p_change });
+    const results = await Promise.all([submit(input), submit(input)]);
+    expect(results.filter((result) => !result.error)).toHaveLength(1);
+    expect(results.find((result) => result.error)?.error?.message).toBe("doctor_window_overlap");
+    expect((await submit({ ...input, through, opens: "09:30", closes: "10:30" })).error?.message).toBe("doctor_window_overlap");
+    const windows = () => db.from("doctor_availability").select("id").eq("doctor_staff_id", doctor.data.id);
+    expect((await windows()).data).toHaveLength(1);
+    const audit = await db.from("audit_events").select("id").eq("action", "availability_add")
+      .eq("after_data->>doctorId", doctor.data.id);
+    expect(audit.error).toBeNull();
+    expect(audit.data).toHaveLength(1);
+    expect((await submit({ ...input, opens: "10:00", closes: "11:00" })).error).toBeNull();
+    expect((await windows()).data).toHaveLength(2);
+  });
+
   it("publishes new duration-based slots and preserves reservations when reducing capacity", async () => {
     const db = createServiceClient();
     const admin = await db.from("staff_profiles").select("id").eq("role", "admin").eq("is_active", true).limit(1).single();

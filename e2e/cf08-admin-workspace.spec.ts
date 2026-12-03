@@ -14,8 +14,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
 }
 
 const PASSWORD = process.env.STAFF_LOCAL_PASSWORD ?? "";
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
+const LOCAL = Boolean(process.env.CAREQ_TEST_DATABASE_TOKEN);
 
 test.describe("CF-08 admin workspace", () => {
   test.skip(!LOCAL || !PASSWORD, "Requires local stack + staff password");

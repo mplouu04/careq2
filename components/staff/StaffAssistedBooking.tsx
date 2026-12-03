@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import {
   CareqButton,
@@ -20,6 +20,7 @@ import {
   type StaffPatientHit,
 } from "@/components/staff/StaffPatientPicker";
 import { cn } from "@/lib/utils";
+import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
 
 type Service = { id: string; code: string; name: string };
 type Slot = { id: string; startsAt: string; remaining: number };
@@ -59,13 +60,9 @@ export function StaffAssistedBooking({
 } = {}) {
   const [patientId, setPatientId] = useState(initialPatient?.id ?? "");
   const [patientLabel, setPatientLabel] = useState(initialPatient?.label ?? "");
-  const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState("");
-  const [dates, setDates] = useState<string[]>([]);
   const [date, setDate] = useState("");
-  const [slots, setSlots] = useState<Slot[]>([]);
   const [slotId, setSlotId] = useState("");
-  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -76,63 +73,48 @@ export function StaffAssistedBooking({
   const [rescheduleSlots, setRescheduleSlots] = useState<Slot[]>([]);
   const [newSlotId, setNewSlotId] = useState("");
 
-  const selectedService = useMemo(
-    () => services.find((s) => s.id === serviceId) ?? null,
-    [services, serviceId]
-  );
+  const catalog = useBoundedPoll<{ services: Service[] }>("/api/appointments/availability?services=1", {
+    intervalMs: 40_000, maxBackoffMs: 120_000, requestTimeoutMs: 5_000,
+  });
+  const services = catalog.data?.services ?? [];
+  const selectedService = catalog.data?.services.find((service) => service.id === serviceId);
+  const query = selectedService ? `serviceCode=${encodeURIComponent(selectedService.code)}` : "";
+  const datesFeed = useBoundedPoll<{ dates: { date: string }[] }>(`/api/appointments/availability?${query}`, {
+    enabled: Boolean(query), intervalMs: 30_000, maxBackoffMs: 120_000, requestTimeoutMs: 5_000,
+  });
+  const slotsFeed = useBoundedPoll<{ slots: Slot[] }>(`/api/appointments/availability?date=${encodeURIComponent(date)}&${query}`, {
+    enabled: Boolean(date && query), intervalMs: 15_000, maxBackoffMs: 60_000, requestTimeoutMs: 5_000,
+  });
+  const appointmentsFeed = useBoundedPoll<{ appointments: AppointmentRow[] }>(`/api/appointments?patientId=${encodeURIComponent(patientId)}`, {
+    enabled: Boolean(patientId), intervalMs: 20_000, requestTimeoutMs: 5_000,
+  });
+  const appointments = appointmentsFeed.error === "Unauthorized" ? [] : appointmentsFeed.data?.appointments ?? [];
+  const rescheduleServiceCode = appointments.find((appointment) => appointment.id === rescheduleId)?.serviceCode;
+  const dates = datesFeed.data?.dates.map((entry) => entry.date) ?? [];
+  const slots = slotsFeed.data?.slots ?? [];
+  const canReserve = Boolean(slots.find((slot) => slot.id === slotId && slot.remaining > 0));
 
   useEffect(() => {
-    void fetch("/api/appointments/availability?services=1")
-      .then((r) => r.json())
-      .then((body: { services: Service[] }) => {
-        setServices(body.services ?? []);
-        if (body.services?.[0]) setServiceId(body.services[0].id);
-      });
-  }, []);
+    const first = catalog.data?.services[0];
+    if (first) setServiceId((current) => current || first.id);
+  }, [catalog.data]);
 
   useEffect(() => {
-    if (!serviceId || !selectedService) return;
-    void fetch(
-      `/api/appointments/availability?serviceCode=${encodeURIComponent(selectedService.code)}`
-    )
-      .then((r) => r.json())
-      .then((body: { dates: Array<{ date: string }> }) => {
-        setDates((body.dates ?? []).map((d) => d.date));
-      });
-  }, [serviceId, selectedService]);
-
-  useEffect(() => {
-    if (!date || !selectedService) return;
-    void fetch(
-      `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(selectedService.code)}`
-    )
-      .then((r) => r.json())
-      .then((body: { slots: Slot[] }) => {
-        setSlots(body.slots ?? []);
-        setSlotId("");
-      });
-  }, [date, selectedService]);
-
-  async function refreshAppointments(id: string) {
-    const res = await fetch(`/api/appointments?patientId=${encodeURIComponent(id)}`);
-    if (!res.ok) return;
-    const body = (await res.json()) as { appointments: AppointmentRow[] };
-    setAppointments(body.appointments ?? []);
-  }
-
-  useEffect(() => {
-    if (initialPatient?.id) void refreshAppointments(initialPatient.id);
-  }, [initialPatient?.id]);
+    if (loading || !slotId || !catalog.data) return;
+    if (!selectedService || (slotsFeed.data && !canReserve)) {
+      setSlotId("");
+      setError("That time is no longer available. Pick another.");
+    }
+  }, [canReserve, catalog.data, loading, selectedService, slotId, slotsFeed.data]);
 
   function selectPatient(p: StaffPatientHit) {
     setPatientId(p.id);
     setPatientLabel(`${p.name} · ${p.dateOfBirth}`);
-    void refreshAppointments(p.id);
   }
 
   async function book(e: React.FormEvent) {
     e.preventDefault();
-    if (!patientId || !slotId || loading) return;
+    if (!patientId || !canReserve || loading) return;
     setLoading(true);
     setError(null);
     setInfo(null);
@@ -158,7 +140,9 @@ export function StaffAssistedBooking({
       }
       setInfo("Appointment booked. Queue number is issued only after physical arrival.");
       setSlotId("");
-      await refreshAppointments(patientId);
+      appointmentsFeed.refresh();
+      slotsFeed.refresh();
+      datesFeed.refresh();
       onChanged?.();
     } catch {
       setError("Unable to connect.");
@@ -183,7 +167,9 @@ export function StaffAssistedBooking({
         return;
       }
       setCancelId(null);
-      if (patientId) await refreshAppointments(patientId);
+      appointmentsFeed.refresh();
+      slotsFeed.refresh();
+      datesFeed.refresh();
       onChanged?.();
     } finally {
       setLoading(false);
@@ -207,18 +193,19 @@ export function StaffAssistedBooking({
   }
 
   useEffect(() => {
-    if (!rescheduleId || !rescheduleDate) return;
-    const appt = appointments.find((a) => a.id === rescheduleId);
-    if (!appt?.serviceCode) return;
+    if (!rescheduleServiceCode || !rescheduleDate) return;
+    const controller = new AbortController();
     void fetch(
-      `/api/appointments/availability?date=${encodeURIComponent(rescheduleDate)}&serviceCode=${encodeURIComponent(appt.serviceCode)}`
+      `/api/appointments/availability?date=${encodeURIComponent(rescheduleDate)}&serviceCode=${encodeURIComponent(rescheduleServiceCode)}`,
+      { signal: controller.signal }
     )
       .then((r) => r.json())
       .then((body: { slots: Slot[] }) => {
-        setRescheduleSlots((body.slots ?? []).filter((s) => s.remaining > 0));
-        setNewSlotId("");
-      });
-  }, [rescheduleId, rescheduleDate, appointments]);
+        if (!controller.signal.aborted) setRescheduleSlots((body.slots ?? []).filter((s) => s.remaining > 0));
+      })
+      .catch(() => { if (!controller.signal.aborted) setRescheduleSlots([]); });
+    return () => controller.abort();
+  }, [rescheduleServiceCode, rescheduleDate]);
 
   async function confirmReschedule() {
     if (!rescheduleId || !newSlotId) return;
@@ -241,7 +228,9 @@ export function StaffAssistedBooking({
         return;
       }
       setRescheduleId(null);
-      if (patientId) await refreshAppointments(patientId);
+      appointmentsFeed.refresh();
+      slotsFeed.refresh();
+      datesFeed.refresh();
       onChanged?.();
       setInfo("Appointment rescheduled.");
     } finally {
@@ -262,7 +251,6 @@ export function StaffAssistedBooking({
         onClear={() => {
           setPatientId("");
           setPatientLabel("");
-          setAppointments([]);
         }}
       />
 
@@ -281,7 +269,7 @@ export function StaffAssistedBooking({
           </FormLabel>
           <FormSelect
             id="staffService"
-            value={serviceId}
+            value={selectedService?.id ?? ""}
             onChange={(e) => {
               setServiceId(e.target.value);
               setDate("");
@@ -357,7 +345,7 @@ export function StaffAssistedBooking({
           </FormHelperText>
         </fieldset>
 
-        <CareqButton type="submit" disabled={loading || !patientId || !slotId} className="w-full">
+        <CareqButton type="submit" disabled={loading || !patientId || !canReserve} className="w-full">
           {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
           Book appointment
         </CareqButton>
@@ -455,7 +443,7 @@ export function StaffAssistedBooking({
                 {...field}
                 className="flex h-12 min-h-12 w-full rounded-md border border-input bg-card px-4"
                 value={rescheduleDate}
-                onChange={(e) => setRescheduleDate(e.target.value)}
+                onChange={(e) => { setRescheduleDate(e.target.value); setNewSlotId(""); setRescheduleSlots([]); }}
               >
                 <option value="">Choose a date</option>
                 {rescheduleDates.map((d) => (

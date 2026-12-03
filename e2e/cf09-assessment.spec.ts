@@ -18,7 +18,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const PASSWORD = process.env.STAFF_LOCAL_PASSWORD ?? "";
-const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
+const LOCAL = Boolean(process.env.CAREQ_TEST_DATABASE_TOKEN);
 const RECEPTION_ID = "00000000-0000-4000-8000-0000000000a2";
 const NURSE_ID = "00000000-0000-4000-8000-0000000000a3";
 const SHOTS = process.env.CAREQ_PHASE2_SHOTS;
@@ -57,6 +57,7 @@ async function captureDoctorScreen(page: Page, screen: string, mobileNavigation 
 }
 
 async function login(page: Page, email: string) {
+  await page.goto("about:blank");
   await page.request.post("/api/auth/logout");
   let status = 0;
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -134,6 +135,19 @@ test.describe("CF-09 nursing assessment", () => {
     await expect(page.getByRole("status").filter({ hasText: "1 field needs attention." })).toBeVisible();
     await complaint.fill("Headache since yesterday");
     await page.getByLabel(/^temperature$/i).fill("37.6");
+    const station = await page.context().newPage();
+    try {
+      const board = station.waitForResponse((response) =>
+        new globalThis.URL(response.url()).pathname === "/api/queue/staff" && response.ok());
+      await station.goto("/dashboard");
+      await board;
+      await page.bringToFront();
+      await expect(complaint).toHaveValue("Headache since yesterday");
+      await expect(page.getByLabel(/^temperature$/i)).toHaveValue("37.6");
+      expect(assessmentReads).toEqual([]);
+    } finally {
+      await station.close();
+    }
     if (SHOTS) {
       await page.getByLabel("Systolic", { exact: true }).fill("120");
       await page.getByLabel("Diastolic", { exact: true }).fill("80");
@@ -192,7 +206,7 @@ test.describe("CF-09 nursing assessment", () => {
     await login(page, "fictional.nurse@careq.local");
     expect((await transition("with_doctor", "completed")).status()).toBe(403);
     await login(page, "fictional.doctor@careq.local");
-    await page.reload();
+    await page.goto(`/dashboard/assessments/${visitId}`);
     await page.getByRole("button", { name: "Complete visit", exact: true }).click();
     const completion = page.waitForResponse((response) =>
       new globalThis.URL(response.url()).pathname === "/api/queue/staff" &&

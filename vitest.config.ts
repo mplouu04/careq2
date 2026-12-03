@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: false,
+    globalSetup: "./tests/disposable-database.setup.ts",
     include: ["tests/**/*.test.ts"],
     // Stabilize local runs on Windows where high parallelism has produced
     // intermittent import/test timeouts unrelated to assertions.

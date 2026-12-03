@@ -35,13 +35,12 @@ export function useBoundedPoll<T>(
   const enabled = options?.enabled ?? true;
   const requestTimeoutMs = options?.requestTimeoutMs;
 
-  const [data, setData] = useState<T | null>(null);
+  const [snapshot, setSnapshot] = useState<{ url: string; data: T } | null>(null);
   const [connection, setConnection] = useState<PollConnection>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [requestCount, setRequestCount] = useState(0);
 
   const mounted = useRef(true);
-  const inFlight = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoffRef = useRef(intervalMs);
@@ -74,13 +73,11 @@ export function useBoundedPoll<T>(
       schedule(intervalMs);
       return;
     }
-    if (inFlight.current) {
+    if (abortRef.current) {
       schedule(backoffRef.current);
       return;
     }
 
-    inFlight.current = true;
-    abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
     const gen = ++generationRef.current;
@@ -99,11 +96,16 @@ export function useBoundedPoll<T>(
       });
       if (!mounted.current || gen !== generationRef.current) return;
       if (!res.ok) {
-        throw new Error(res.status === 401 ? "Unauthorized" : "Update failed");
+        const unauthorized = res.status === 401 || res.status === 403;
+        if (unauthorized) {
+          setSnapshot(null);
+          lastOkAt.current = 0;
+        }
+        throw new Error(unauthorized ? "Unauthorized" : "Update failed");
       }
       const body = (await res.json()) as T;
       if (!mounted.current || gen !== generationRef.current) return;
-      setData(body);
+      setSnapshot({ url, data: body });
       setError(null);
       setConnection("live");
       lastOkAt.current = Date.now();
@@ -121,7 +123,7 @@ export function useBoundedPoll<T>(
       schedule(backoffRef.current);
     } finally {
       if (deadline) clearTimeout(deadline);
-      inFlight.current = false;
+      if (abortRef.current === ac) abortRef.current = null;
     }
   };
 
@@ -145,15 +147,21 @@ export function useBoundedPoll<T>(
       }
     };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("online", onVis);
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) onVis(); };
+    window.addEventListener("pageshow", onPageShow);
 
     return () => {
       mounted.current = false;
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("online", onVis);
+      window.removeEventListener("pageshow", onPageShow);
       clearTimer();
       abortRef.current?.abort();
+      abortRef.current = null;
       generationRef.current += 1;
     };
   }, [url, enabled, intervalMs, clearTimer]);
 
-  return { data, connection, error, refresh, requestCount };
+  return { data: enabled && snapshot?.url === url ? snapshot.data : null, connection, error, refresh, requestCount };
 }

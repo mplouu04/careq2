@@ -5,9 +5,13 @@ import {
   listActiveServices,
   listAvailableDates,
   listAvailableSlots,
+  withPreviousDoctorAvailability,
 } from "@/lib/appointments/availability";
+import { getPatientSession } from "@/lib/patient/session";
+import { getPreviousConsultingDoctor } from "@/lib/visits/queue-board";
 
 export const dynamic = "force-dynamic";
+const response = { headers: { "Cache-Control": "private, no-store" } };
 
 const QuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -40,7 +44,7 @@ export async function GET(request: Request) {
         name: s.name,
         durationMinutes: s.default_duration_minutes,
       })),
-    });
+    }, response);
   }
 
   if (parsed.data.date) {
@@ -48,9 +52,15 @@ export async function GET(request: Request) {
       date: parsed.data.date,
       serviceCode: parsed.data.serviceCode,
     });
-    return NextResponse.json({ date: parsed.data.date, slots });
+    if (url.searchParams.get("previousDoctor") === "1") {
+      const session = await getPatientSession();
+      if (!session) return NextResponse.json({ error: "Unauthorized" }, { ...response, status: 401 });
+      const doctorId = await getPreviousConsultingDoctor(session.patient.id);
+      return NextResponse.json({ date: parsed.data.date, slots: await withPreviousDoctorAvailability(slots, doctorId) }, response);
+    }
+    return NextResponse.json({ date: parsed.data.date, slots }, response);
   }
 
   const dates = await listAvailableDates(parsed.data.serviceCode);
-  return NextResponse.json({ dates });
+  return NextResponse.json({ dates }, response);
 }

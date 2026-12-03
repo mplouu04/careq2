@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/legal/LegalPageShell";
 import { getClinicPublicInfoForRender } from "@/lib/clinic-public-render";
@@ -46,7 +47,7 @@ export default async function PrivacyPage() {
           )}
         </li>
         <li>
-          <a href="/#clinic-hours-heading">Clinic hours</a>
+          <Link href="/#clinic-hours-heading">Clinic hours</Link>
         </li>
       </ul>
 

@@ -24,3 +24,17 @@ export function isLocalCareqCleanSupabase(url = process.env.NEXT_PUBLIC_SUPABASE
     return false;
   }
 }
+
+/** Allow the isolated regression app to use its explicitly configured loopback origin. */
+export function isLocalDisposableSupabase(url = process.env.NEXT_PUBLIC_SUPABASE_URL): boolean {
+  if (process.env.VERCEL_ENV === "production" || !/^[a-f0-9]{64}$/.test(process.env.CAREQ_TEST_DATABASE_TOKEN ?? "")) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url ?? "");
+    return parsed.protocol === "http:" && parsed.hostname === "127.0.0.1" &&
+      !!parsed.port && parsed.port !== "54321" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}

@@ -15,15 +15,16 @@ const STATUS = {
 export default async function CompletedAssessmentsPage({
   searchParams,
 }: {
-  searchParams: { page?: string };
+  searchParams: Promise<{ page?: string }>;
 }) {
+  const { page: requestedPage } = await searchParams;
   const session = await getStaffSession();
   if (!session) redirect("/login");
   if (session.staff.role !== "nurse") redirect(session.staff.role === "admin" ? "/admin" : "/dashboard");
 
   const rows = await listStaffQueueToday({ assessedBy: session.staff.id });
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Number.parseInt(searchParams.page ?? "1", 10) || 1), pageCount);
+  const page = Math.min(Math.max(1, Number.parseInt(requestedPage ?? "1", 10) || 1), pageCount);
   const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (

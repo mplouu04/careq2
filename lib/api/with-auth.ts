@@ -8,10 +8,17 @@ import {
   PATIENT_VERIFY_RATE_LIMIT,
 } from "@/lib/rate-limit";
 
-type RouteContext = { params?: Record<string, string> };
-type RouteHandler = (request: Request, context?: RouteContext) => Promise<Response>;
+type RouteHandler = (request: Request) => Promise<Response>;
+type RouteContext = { params: Promise<Record<string, string>> };
+type ContextualRouteHandler<T extends RouteContext> = (request: Request, context: T) => Promise<Response>;
 
-export function withStaffAuth(handler: RouteHandler, roles?: StaffRole[]): RouteHandler {
+export function withStaffAuth(handler: RouteHandler, roles?: StaffRole[]): RouteHandler;
+export function withStaffAuth<T extends RouteContext>(
+  handler: ContextualRouteHandler<T>, roles?: StaffRole[]
+): ContextualRouteHandler<T>;
+export function withStaffAuth<T extends RouteContext>(
+  handler: ContextualRouteHandler<T>, roles?: StaffRole[]
+): ContextualRouteHandler<T> {
   return async (request, context) => {
     const auth = await requireStaff(roles);
     if ("error" in auth) {
@@ -25,7 +32,7 @@ export function withStaffAuth(handler: RouteHandler, roles?: StaffRole[]): Route
 
 /** Rate limit (5/min) plus lockout gate for POST /api/patient-verify. */
 export function withPatientVerifyRateLimit(handler: RouteHandler): RouteHandler {
-  return async (request, context) => {
+  return async (request) => {
     const ip = getClientIp(request);
     const lockout = await isVerificationLockedOut(ip);
     if (lockout.locked) {
@@ -52,7 +59,7 @@ export function withPatientVerifyRateLimit(handler: RouteHandler): RouteHandler 
       );
     }
 
-    return handler(request, context);
+    return handler(request);
   };
 }
 
@@ -65,7 +72,7 @@ export function withRateLimit(
   const windowSeconds = options?.windowSeconds ?? 60;
   const failClosed = options?.failClosed ?? true;
 
-  return async (request, context) => {
+  return async (request) => {
     const ip = getClientIp(request);
     const allowed = await checkRateLimit(action, ip, max, windowSeconds, failClosed);
     if (!allowed) {
@@ -74,7 +81,7 @@ export function withRateLimit(
         { status: 429, headers: { "Retry-After": String(windowSeconds) } }
       );
     }
-    return handler(request, context);
+    return handler(request);
   };
 }
 

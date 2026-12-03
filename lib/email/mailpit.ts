@@ -1,6 +1,17 @@
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { isLocalCareqCleanSupabase, isLocalDisposableSupabase } from "@/lib/supabase/public-env";
 
 type MailpitSendResult = { ok: true } | { ok: false; error: string };
+
+export function canUseLocalMailpit() {
+  if (isLocalCareqCleanSupabase()) return true;
+  if (!isLocalDisposableSupabase() || !process.env.MAILPIT_URL) return false;
+  try {
+    const url = new URL(process.env.MAILPIT_URL);
+    return url.protocol === "http:" && url.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Local-only delivery through Mailpit HTTP API (UI: http://127.0.0.1:54324).
@@ -11,7 +22,7 @@ export async function sendViaMailpit(params: {
   subject: string;
   text: string;
 }): Promise<MailpitSendResult> {
-  if (!isLocalCareqCleanSupabase()) {
+  if (!canUseLocalMailpit()) {
     return { ok: false, error: "Mailpit delivery is local-only" };
   }
 

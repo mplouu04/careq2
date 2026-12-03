@@ -125,7 +125,19 @@ async function main() {
   });
 
   for (const fixture of FIXTURES) {
+    const { data: profile, error: profileError } = await admin
+      .from("staff_profiles")
+      .select("email, role, auth_user_id")
+      .eq("id", fixture.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (profile && (profile.email !== fixture.email || profile.role !== fixture.role)) {
+      throw new Error(`Local staff fixture ID is already reserved for a different profile (${fixture.role}).`);
+    }
     let user = await findAuthUserByEmail(admin, fixture.email);
+    if (profile?.auth_user_id && user?.id !== profile.auth_user_id) {
+      throw new Error(`Local staff fixture has an unexpected Auth link (${fixture.role}).`);
+    }
     if (!user) {
       const { data, error } = await admin.auth.admin.createUser({
         email: fixture.email,
@@ -154,15 +166,15 @@ async function main() {
 
     const { error: linkError } = await admin
       .from("staff_profiles")
-      .update({
+      .upsert({
+        id: fixture.id,
         auth_user_id: user.id,
         is_active: true,
         role: fixture.role,
         first_name: fixture.first_name,
         last_name: fixture.last_name,
         email: fixture.email,
-      })
-      .eq("id", fixture.id);
+      }, { onConflict: "id" });
 
     if (linkError) throw linkError;
     console.log(`linked staff_profiles ${fixture.role} -> ${user.id}`);

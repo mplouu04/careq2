@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Loader2, Plus, X } from "lucide-react";
 import {
   CareqButton,
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { StaffAssistedBooking } from "@/components/staff/StaffAssistedBooking";
 import { cn } from "@/lib/utils";
+import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
 
 type Row = {
   id: string;
@@ -65,37 +66,18 @@ export function ReceptionAppointments({
   const [view, setView] = useState<View>("today");
   const [day, setDay] = useState("");
   const [status, setStatus] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<{ key: string; patient?: { id: string; label: string } } | null>(
     initialPatient ? { key: initialPatient.id, patient: initialPatient } : null
   );
 
-  const load = useCallback(async () => {
-    const { from, to } = rangeFor(view, day);
-    const qs = new URLSearchParams({ from, to });
-    if (status) qs.set("status", status);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/appointments?${qs}`);
-      if (!res.ok) {
-        setError("Unable to load appointments.");
-        return;
-      }
-      const body = (await res.json()) as { appointments: Row[] };
-      setRows(body.appointments ?? []);
-      setError(null);
-    } catch {
-      setError("Unable to connect.");
-    } finally {
-      setLoading(false);
-    }
-  }, [view, day, status]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { from, to } = rangeFor(view, day);
+  const query = new URLSearchParams({ from, to });
+  if (status) query.set("status", status);
+  const { data, error, refresh } = useBoundedPoll<{ appointments: Row[] }>(`/api/appointments?${query}`, {
+    intervalMs: 20_000, requestTimeoutMs: 5_000,
+  });
+  const rows = data?.appointments ?? [];
+  const loading = !data && !error;
 
   return (
     <div className="space-y-6">
@@ -132,7 +114,7 @@ export function ReceptionAppointments({
             <StaffAssistedBooking
               key={panel.key}
               initialPatient={panel.patient}
-              onChanged={() => void load()}
+              onChanged={refresh}
             />
           </div>
         </CareqCard>

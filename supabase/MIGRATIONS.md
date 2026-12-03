@@ -30,15 +30,31 @@ Legacy migrations are preserved in Git history and archived at:
 20. `1024_display_pairing_and_schedule_audit.sql` - revocable display sessions and atomic schedule auditing
 21. `1025_booking_service_and_horizon.sql` - enforce active services and the booking horizon in clinic time
 22. `1026_admin_schedule_inventory.sql` - atomic administrator doctor availability and capacity inventory with reservation conflict checks
+23. `1027_restrict_queue_cancellation.sql` - atomic pre-arrival appointment cancellation and pre-care walk-in cancellation, with booked visits restricted after arrival
+24. `1028_doctor_schedule_overlap.sql` - reject overlapping administrator schedule submissions atomically and preserve existing windows
 
 ## Local fictional fixtures
 
-Fictional staff/patient fixtures are loaded only through local seed:
+Fictional operational fixtures are loaded only in an isolated disposable database.
+Normal local Supabase startup does not seed operational data.
 
 - `supabase/seeds/seed.sql`
-- Configured by `db.seed.sql_paths` in `supabase/config.jsonc`
+- On a fresh database named `careq_test_<run>`, replay the migrations, then run
+  `supabase/tests/mark_disposable_database.sql` with the psql variable `token`
+  set to a fresh 32-byte random value encoded as lowercase hexadecimal.
+- Apply `supabase/seeds/seed.sql` only after marking the disposable database.
+  Start dedicated Auth and REST services pointing at that same database.
+- Set `CAREQ_TEST_DATABASE_TOKEN` to the marker, configure the disposable API URL
+  and service key explicitly, and run Vitest and Playwright. Playwright starts
+  its own app server. Vitest without a marker runs only the database-free tests.
+- GitHub CI runs only browser smoke tests with the database endpoint disabled.
+  Use the guarded local Playwright suites for fixture-writing regression tests.
 
 Do not place fictional fixtures in production migrations.
+
+Initialize hosted databases from the reviewed migration chain and the approved
+clinic settings, services, and rooms. Local operational backups and Auth users
+are for local recovery only.
 
 ## Notes
 

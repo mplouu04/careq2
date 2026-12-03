@@ -48,13 +48,15 @@ export function rolesForQueueTransition(
   // with_nurse -> ready_for_doctor only via complete_nursing_assessment (atomic handoff).
   if ((from === "called" || from === "ready_for_doctor") && to === "with_doctor") return ["doctor"];
   if (from === "with_doctor" && to === "completed") return ["doctor"];
-  if (from === "ready_for_doctor" && to === "cancelled") return ["nurse", "doctor"];
+  if (to === "cancelled") {
+    return from === "waiting" || from === "called" ? ["receptionist", "nurse", "doctor"] : null;
+  }
   if (
     (from === "waiting" ||
       from === "called" ||
       from === "with_nurse" ||
       from === "with_doctor") &&
-    (to === "no_show" || to === "cancelled")
+    to === "no_show"
   ) {
     return ["receptionist", "nurse", "doctor"];
   }

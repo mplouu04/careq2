@@ -1,37 +1,78 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { fromZonedTime } from "date-fns-tz";
 import { requireStaff } from "@/lib/auth";
 import { getClientIp } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
-  listDoctorAvailability,
   listOperatingHours,
   upsertOperatingHours,
 } from "@/lib/admin/clinic-config";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const pageSize = 20;
+const pageNumber = z.coerce.number().int().min(1).max(1_000_000);
+
+export async function GET(request: Request) {
   const auth = await requireStaff(["admin"]);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const params = new URL(request.url).searchParams;
+  if (params.get("view") === "hours") return NextResponse.json({ hours: await listOperatingHours() });
+  const paging = z.object({
+    windows: pageNumber, leave: pageNumber, slots: pageNumber,
+    doctorId: z.string().uuid().optional(), scheduleDate: z.string().date().optional(),
+  }).safeParse({
+    windows: params.get("windows") ?? 1, leave: params.get("leave") ?? 1, slots: params.get("slots") ?? 1,
+    doctorId: params.get("doctorId") ?? undefined, scheduleDate: params.get("scheduleDate") ?? undefined,
+  });
+  if (!paging.success) return NextResponse.json({ error: "Invalid inventory page." }, { status: 400 });
+  const offset = (page: number) => (page - 1) * pageSize;
+  const { windows, leave: leavePage, slots: slotsPage, doctorId, scheduleDate } = paging.data;
   const client = createServiceClient();
   const now = new Date().toISOString();
-  const [hours, availability, doctors, services, slots, leave, settings] = await Promise.all([
+  const settings = client.from("clinic_booking_settings").select("timezone").eq("id", 1).single();
+  const bookingSettings = await settings;
+  if (bookingSettings.error) return NextResponse.json({ error: "Unable to load scheduling configuration." }, { status: 500 });
+  const timezone = bookingSettings.data.timezone;
+  let workingWindows = client.from("doctor_availability")
+    .select("id,starts_at,ends_at,capacity_override,staff_profiles(first_name,last_name),clinic_services(name),rooms(display_name)")
+    .eq("is_active", true).gt("starts_at", now);
+  if (doctorId) workingWindows = workingWindows.eq("doctor_staff_id", doctorId);
+  if (scheduleDate) {
+    const nextDate = new Date(`${scheduleDate}T00:00:00Z`);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const from = fromZonedTime(`${scheduleDate}T00:00:00`, timezone).toISOString();
+    const to = fromZonedTime(`${nextDate.toISOString().slice(0, 10)}T00:00:00`, timezone).toISOString();
+    workingWindows = workingWindows.lt("starts_at", to).gt("ends_at", from);
+  }
+  const [hours, availability, doctors, services, slots, leave] = await Promise.all([
     listOperatingHours(),
-    listDoctorAvailability(),
-    client.from("staff_profiles").select("id,first_name,last_name").eq("role", "doctor").eq("is_active", true).order("last_name"),
+    workingWindows.order("starts_at").order("id")
+      .range(offset(windows), offset(windows) + pageSize),
+    client.from("staff_profiles").select("id,first_name,last_name,is_active").eq("role", "doctor").order("last_name"),
     client.from("clinic_services").select("id,name,default_duration_minutes").eq("is_active", true).order("name"),
     client.from("clinic_capacity_slots").select("id,service_id,slot_starts_at,slot_ends_at,capacity_total,capacity_reserved,clinic_services(name)")
-      .gt("slot_starts_at", now).order("slot_starts_at").limit(100),
+      .gt("slot_starts_at", now).order("slot_starts_at").order("id")
+      .range(offset(slotsPage), offset(slotsPage) + pageSize),
     client.from("doctor_unavailable_periods").select("id,doctor_staff_id,starts_at,ends_at,staff_profiles(first_name,last_name)")
-      .gt("ends_at", now).order("starts_at").limit(100),
-    client.from("clinic_booking_settings").select("timezone").eq("id", 1).single(),
+      .gt("ends_at", now).order("starts_at").order("id")
+      .range(offset(leavePage), offset(leavePage) + pageSize),
   ]);
-  if ([doctors, services, slots, leave, settings].some((result) => result.error)) {
+  if ([availability, doctors, services, slots, leave].some((result) => result.error)) {
     return NextResponse.json({ error: "Unable to load scheduling configuration." }, { status: 500 });
   }
-  return NextResponse.json({ hours, availability, doctors: doctors.data, services: services.data,
-    slots: slots.data, leave: leave.data, timezone: settings.data?.timezone });
+  return NextResponse.json({
+    hours, doctors: doctors.data?.filter((doctor) => doctor.is_active), scheduleDoctors: doctors.data, services: services.data, timezone,
+    availability: availability.data?.slice(0, pageSize).map((row) => ({
+      id: row.id, startsAt: row.starts_at, endsAt: row.ends_at,
+      doctorName: row.staff_profiles ? `${row.staff_profiles.first_name} ${row.staff_profiles.last_name}` : "Doctor",
+      serviceName: row.clinic_services?.name ?? null, roomName: row.rooms?.display_name ?? null, capacity: row.capacity_override,
+    })),
+    slots: slots.data?.slice(0, pageSize), leave: leave.data?.slice(0, pageSize),
+    hasMore: { windows: (availability.data?.length ?? 0) > pageSize, slots: (slots.data?.length ?? 0) > pageSize,
+      leave: (leave.data?.length ?? 0) > pageSize },
+  });
 }
 
 const id = z.string().uuid();
@@ -52,6 +93,7 @@ const inventory = z.discriminatedUnion("action", [
 ]);
 
 const inventoryErrors: Record<string, string> = {
+  doctor_window_overlap: "A proposed window overlaps an active schedule for this doctor. No windows were added.",
   doctor_booking_conflict: "This change overlaps existing doctor bookings. Resolve them through Appointments before retrying.",
   capacity_conflict: "The slot is no longer editable, or existing reservations prevent this change.",
   doctor_ineligible: "Choose an active doctor.",

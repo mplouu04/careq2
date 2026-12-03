@@ -4,7 +4,7 @@ import { ReceptionArrival } from "@/components/staff/ReceptionArrival";
 export default async function ArrivalsPage({
   searchParams,
 }: {
-  searchParams: Record<string, string | string[] | undefined>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireReceptionPage();
   return (
@@ -17,7 +17,7 @@ export default async function ArrivalsPage({
           Confirm physical presence to create the visit and issue a queue number.
         </p>
       </div>
-      <ReceptionArrival initialPatient={patientFromSearch(searchParams)} />
+      <ReceptionArrival initialPatient={patientFromSearch(await searchParams)} />
     </div>
   );
 }

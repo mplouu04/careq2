@@ -21,7 +21,7 @@ for (const file of [".env.local", ".env.local.staff"]) {
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const PASSWORD = process.env.STAFF_LOCAL_PASSWORD ?? "";
-const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):54321/.test(URL);
+const LOCAL = Boolean(process.env.CAREQ_TEST_DATABASE_TOKEN);
 
 async function login(
   page: import("@playwright/test").Page,

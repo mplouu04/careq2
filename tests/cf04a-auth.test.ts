@@ -11,7 +11,7 @@ import {
   hasRole,
 } from "@/lib/auth/permissions";
 import type { StaffSession } from "@/lib/auth/staff";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -130,8 +130,7 @@ describe("CF-04A credential hygiene", () => {
 });
 
 describe("CF-04A local integration", () => {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-  const run = isLocalCareqCleanSupabase(base) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const run = disposableDatabaseRequested && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const password =
     process.env.STAFF_LOCAL_PASSWORD ??
     (fs.existsSync(path.join(ROOT, ".env.local.staff"))
@@ -147,45 +146,27 @@ describe("CF-04A local integration", () => {
   });
 
   it.skipIf(!run || !password)("valid staff login and session", async () => {
-    const appUrl = process.env.CAREQ_TEST_APP_URL ?? "http://127.0.0.1:3000";
-    expect(appUrl).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
-    const res = await fetch(`${appUrl}/api/auth/login`, {
-      method: "POST",
-      signal: AbortSignal.timeout(5_000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: "fictional.admin@careq.local",
-        password,
-      }),
-    }).catch(() => null);
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const service = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const browser = createClient(url, anon);
+    const { data, error } = await browser.auth.signInWithPassword({
+      email: "fictional.admin@careq.local",
+      password: password!,
+    });
+    expect(error).toBeNull();
+    expect(data.user).toBeTruthy();
 
-    // Prefer direct Auth + staff_profiles check when Next server is not up.
-    if (!res) {
-      const { createClient } = await import("@supabase/supabase-js");
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-      const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-      const service = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-      const browser = createClient(url, anon);
-      const { data, error } = await browser.auth.signInWithPassword({
-        email: "fictional.admin@careq.local",
-        password: password!,
-      });
-      expect(error).toBeNull();
-      expect(data.user).toBeTruthy();
-
-      const admin = createClient(url, service);
-      const { data: staff } = await admin
-        .from("staff_profiles")
-        .select("is_active, role, auth_user_id")
-        .eq("auth_user_id", data.user!.id)
-        .maybeSingle();
-      expect(staff?.is_active).toBe(true);
-      expect(staff?.role).toBe("admin");
-      await browser.auth.signOut();
-      return;
-    }
-
-    expect(res.status).toBe(200);
+    const admin = createClient(url, service);
+    const { data: staff } = await admin
+      .from("staff_profiles")
+      .select("is_active, role, auth_user_id")
+      .eq("auth_user_id", data.user!.id)
+      .maybeSingle();
+    expect(staff?.is_active).toBe(true);
+    expect(staff?.role).toBe("admin");
+    await browser.auth.signOut();
   });
 
   it.skipIf(!run || !password)("invalid credentials are rejected", async () => {

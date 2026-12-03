@@ -9,12 +9,14 @@ import {
   FormError,
   FormField,
   FormHelperText,
+  FormWarning,
   LoadingState,
 } from "@/components/careq";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ClinicPublicInfo } from "@/lib/clinic-public";
+import { useBoundedPoll } from "@/lib/hooks/useBoundedPoll";
 
 type Service = { id: string; code: string; name: string };
 type Slot = {
@@ -25,6 +27,7 @@ type Slot = {
   startsAt: string;
   endsAt: string;
   remaining: number;
+  previousDoctorAvailable?: boolean;
 };
 
 const headers = {
@@ -49,9 +52,6 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
   const search = useSearchParams();
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
-  const [services, setServices] = useState<Service[]>([]);
-  const [dates, setDates] = useState<string[]>([]);
-  const [slots, setSlots] = useState<Slot[]>([]);
   const [serviceId, setServiceId] = useState(search.get("service") ?? "");
   const [date, setDate] = useState(search.get("date") ?? "");
   const [slotId, setSlotId] = useState(search.get("slot") ?? "");
@@ -59,73 +59,59 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
   const [previousDoctorId, setPreviousDoctorId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     serviceName: string;
     startsAt: string;
   } | null>(null);
 
-  const selectedService = useMemo(
-    () => services.find((s) => s.id === serviceId) ?? null,
-    [services, serviceId]
-  );
-  const selectedSlot = useMemo(
-    () => slots.find((s) => s.id === slotId) ?? null,
-    [slots, slotId]
-  );
+  const catalog = useBoundedPoll<{ services: Service[] }>("/api/appointments/availability?services=1", {
+    intervalMs: 40_000, maxBackoffMs: 120_000, requestTimeoutMs: 5_000,
+  });
+  const selectedService = catalog.data?.services.find((service) => service.id === serviceId);
+  const serviceQuery = selectedService ? `serviceCode=${encodeURIComponent(selectedService.code)}` : "";
+  const datesPoll = useBoundedPoll<{ dates: { date: string }[] }>(`/api/appointments/availability?${serviceQuery}`, {
+    intervalMs: 30_000, maxBackoffMs: 120_000, requestTimeoutMs: 5_000, enabled: Boolean(serviceQuery),
+  });
+  const slotUrl = `/api/appointments/availability?date=${encodeURIComponent(date)}&${serviceQuery}${followUp ? "&previousDoctor=1" : ""}`;
+  const slotsPoll = useBoundedPoll<{ slots: Slot[] }>(slotUrl, {
+    intervalMs: 15_000, maxBackoffMs: 60_000, requestTimeoutMs: 5_000, enabled: Boolean(date && serviceQuery),
+  });
+  const services = catalog.data?.services ?? [];
+  const dates = datesPoll.data?.dates.map((entry) => entry.date) ?? [];
+  const slots = slotsPoll.data?.slots ?? [];
+  const selectedSlot = slots.find((slot) => slot.id === slotId);
+  const selectionAvailable = Boolean(selectedSlot && selectedSlot.remaining > 0 && selectedSlot.previousDoctorAvailable !== false);
+  const availabilityError = catalog.error || datesPoll.error || slotsPoll.error;
 
   useEffect(() => {
     void (async () => {
-      const [svcRes, session] = await Promise.all([
-        fetch("/api/appointments/availability?services=1"),
-        fetch("/api/patient/session", { headers }),
-      ]);
+      const session = await fetch("/api/patient/session", { headers, cache: "no-store" }).catch(() => null);
+      if (!session) { setReady(true); return; }
       setAuthed(session.ok);
-      if (svcRes.ok) {
-        const body = (await svcRes.json()) as { services: Service[] };
-        setServices(body.services ?? []);
-        if (!serviceId && body.services?.[0]) setServiceId(body.services[0].id);
-      }
+      setReady(true);
       if (session.ok) {
-        const hist = await fetch("/api/visits/history", { headers });
-        if (hist.ok) {
+        const hist = await fetch("/api/visits/history", { headers }).catch(() => null);
+        if (hist?.ok) {
           const body = (await hist.json()) as { previousConsultingDoctorId?: string | null };
           setPreviousDoctorId(body.previousConsultingDoctorId ?? null);
         }
       }
-      setReady(true);
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once from URL
   }, []);
 
   useEffect(() => {
-    if (!serviceId || !selectedService) return;
-    void (async () => {
-      const res = await fetch(
-        `/api/appointments/availability?serviceCode=${encodeURIComponent(selectedService.code)}`
-      );
-      if (!res.ok) return;
-      const body = (await res.json()) as { dates: Array<{ date: string }> };
-      setDates((body.dates ?? []).map((d) => d.date));
-    })();
-  }, [serviceId, selectedService]);
+    const first = catalog.data?.services[0];
+    if (first) setServiceId((current) => current || first.id);
+  }, [catalog.data]);
 
   useEffect(() => {
-    if (!date || !selectedService) return;
-    void (async () => {
-      const res = await fetch(
-        `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(selectedService.code)}`
-      );
-      if (!res.ok) {
-        setSlots([]);
-        return;
-      }
-      const body = (await res.json()) as { slots: Slot[] };
-      setSlots(body.slots ?? []);
-      if (slotId && !(body.slots ?? []).some((s) => s.id === slotId)) {
-        setSlotId("");
-      }
-    })();
-  }, [date, selectedService, slotId]);
+    if (loading || !slotId || !catalog.data) return;
+    if (!selectedService || (slotsPoll.data && !selectionAvailable)) {
+      setAvailabilityNotice("That time is no longer available. Pick another.");
+      setSlotId("");
+    }
+  }, [catalog.data, loading, selectedService, selectionAvailable, slotId, slotsPoll.data]);
 
   const verifyHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -146,17 +132,18 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
       // Revalidate the chosen slot is still open before reserving.
       if (selectedService && date) {
         const avail = await fetch(
-          `/api/appointments/availability?date=${encodeURIComponent(date)}&serviceCode=${encodeURIComponent(selectedService.code)}`
+          slotUrl, { cache: "no-store" }
         );
         if (!avail.ok) {
           setError("Could not check availability. Try again.");
           return;
         }
         const body = (await avail.json()) as { slots: Slot[] };
-        const stillOpen = (body.slots ?? []).find((s) => s.id === slotId && s.remaining > 0);
+        const stillOpen = (body.slots ?? []).find((s) => s.id === slotId && s.remaining > 0 && s.previousDoctorAvailable !== false);
         if (!stillOpen) {
           setError("That time is no longer available. Pick another.");
-          setSlots(body.slots ?? []);
+          slotsPoll.refresh();
+          datesPoll.refresh();
           setSlotId("");
           return;
         }
@@ -177,6 +164,10 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
         setError(body?.error ?? "Unable to book.");
+        if (res.status === 409) {
+          slotsPoll.refresh();
+          datesPoll.refresh();
+        }
         return;
       }
       setConfirmation({
@@ -184,6 +175,8 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
         startsAt: selectedSlot?.startsAt ?? "",
       });
       setSlotId("");
+      slotsPoll.refresh();
+      datesPoll.refresh();
     } catch {
       setError("Unable to connect. Check your connection and try again.");
     } finally {
@@ -243,6 +236,8 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
   return (
     <div className="space-y-6">
       {error && <FormError message={error} />}
+      {availabilityNotice && <FormWarning>{availabilityNotice}</FormWarning>}
+      {availabilityError && <FormWarning>Availability could not be refreshed. Reconnecting…</FormWarning>}
 
       <form onSubmit={book} className="space-y-5" method="post">
         <FormField id="service" label="Service" required>
@@ -250,13 +245,15 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
             <select
               {...field}
               className="flex h-12 min-h-12 w-full rounded-md border border-input bg-card px-4 text-body-md"
-              value={serviceId}
+              value={selectedService?.id ?? ""}
               onChange={(e) => {
                 setServiceId(e.target.value);
                 setDate("");
                 setSlotId("");
+                setAvailabilityNotice(null);
               }}
             >
+              {!selectedService && <option value="">Choose an available service</option>}
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -279,6 +276,7 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
                   onClick={() => {
                     setDate(d);
                     setSlotId("");
+                    setAvailabilityNotice(null);
                   }}
                   className={cn(
                     "min-h-11 rounded-md border px-3 text-body-sm transition-colors duration-micro",
@@ -304,13 +302,13 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {slots.map((s) => {
-                const open = s.remaining > 0;
+                const open = s.remaining > 0 && s.previousDoctorAvailable !== false;
                 return (
                   <button
                     key={s.id}
                     type="button"
                     disabled={!open}
-                    onClick={() => setSlotId(s.id)}
+                    onClick={() => { setSlotId(s.id); setAvailabilityNotice(null); }}
                     className={cn(
                       "min-h-12 rounded-md border px-2 text-body-sm tabular-nums transition-colors duration-micro",
                       !open && "cursor-not-allowed border-border bg-muted text-muted-foreground line-through",
@@ -325,7 +323,7 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
                   >
                     {formatTime(s.startsAt)}
                     <span className="mt-0.5 block text-label-sm opacity-80">
-                      {open ? "Available" : "Full"}
+                      {open ? "Available" : s.previousDoctorAvailable === false ? "Previous doctor unavailable" : "Full"}
                     </span>
                   </button>
                 );
@@ -348,7 +346,7 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
         )}
 
         {authed ? (
-          <CareqButton type="submit" disabled={loading || !slotId} className="w-full">
+          <CareqButton type="submit" disabled={loading || !selectionAvailable} className="w-full">
             {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
             Reserve this time
           </CareqButton>
@@ -357,7 +355,7 @@ export function PatientBookingFlow({ clinic }: { clinic: Pick<ClinicPublicInfo, 
             <p className="text-body-md text-foreground">
               Times above are not reserved yet. Verify your email to complete booking.
             </p>
-            {slotId ? (
+            {selectionAvailable ? (
               <a href={verifyHref} className={buttonVariants({ size: "lg", className: "w-full" })}>
                 Verify email to reserve
               </a>

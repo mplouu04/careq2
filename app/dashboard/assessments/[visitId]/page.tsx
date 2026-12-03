@@ -51,18 +51,19 @@ async function patientContext(visitId: string) {
   };
 }
 
-export default async function AssessmentPage({ params }: { params: { visitId: string } }) {
+export default async function AssessmentPage({ params }: { params: Promise<{ visitId: string }> }) {
+  const { visitId } = await params;
   const session = await getStaffSession();
   if (!session) redirect("/login");
   const role = session.staff.role;
   if (role === "admin") redirect("/admin");
   if (role !== "nurse" && role !== "doctor") redirect("/dashboard");
-  if (!/^[0-9a-f-]{36}$/i.test(params.visitId)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(visitId)) notFound();
 
-  const assessment = await getAssessment(session, params.visitId);
+  const assessment = await getAssessment(session, visitId);
   if (!assessment.ok) notFound();
 
-  const ctx = await patientContext(params.visitId);
+  const ctx = await patientContext(visitId);
   if (!ctx) notFound();
 
   return (

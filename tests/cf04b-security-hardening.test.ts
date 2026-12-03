@@ -45,6 +45,22 @@ describe("CF-04B CSRF origin hardening", () => {
     expect(assertPatientMutationOrigin(request())).toBe(false);
   });
 
+  it("accepts only the configured local origin in a disposable production build", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://127.0.0.1:3039");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54341");
+    vi.stubEnv("CAREQ_TEST_DATABASE_TOKEN", "a".repeat(64));
+    const request = (origin: string) => new Request("http://127.0.0.1:3039/api/patient/register", {
+      method: "POST",
+      headers: { Origin: origin, "x-careq-patient": "1" },
+    });
+    expect(assertPatientMutationOrigin(request("http://127.0.0.1:3039"))).toBe(true);
+    expect(assertPatientMutationOrigin(request("http://127.0.0.1:3000"))).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(assertPatientMutationOrigin(request("http://127.0.0.1:3039"))).toBe(false);
+  });
+
   it("rejects cross-site fetch without Origin even with custom header", () => {
     const req = new Request("http://127.0.0.1:3000/api/patient/register", {
       method: "POST",

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { disposableDatabaseRequested } from "./disposable-database";
 import {
   bookAppointment,
   cancelAppointment,
@@ -26,7 +26,7 @@ loadEnvFile(path.join(ROOT, ".env.local"));
 loadEnvFile(path.join(ROOT, ".env.local.staff"));
 
 const run =
-  isLocalCareqCleanSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  disposableDatabaseRequested &&
   Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 function serviceClient(): SupabaseClient {
@@ -402,7 +402,7 @@ describe("CF-04C appointments (local integration)", () => {
       .single();
     expect(oldRow?.status).toBe("cancelled");
 
-    const failSlot = await ensureSlot(db, serviceId, 12, 9, 1);
+    const failSlot = await ensureSlot(db, serviceId, 14, 9, 1);
     // Fill failSlot
     const filler = await createPatient(db, "Fill");
     await bookAppointment({
@@ -565,14 +565,20 @@ describe("CF-04C appointments (local integration)", () => {
     const { start, end } = manilaMorningIso(10, 9);
     const slotId = await ensureSlot(dbA, svc!.id as string, 10, 9, 1);
 
-    await dbA.from("doctor_availability").insert({
+    const sharedWindow = {
       doctor_staff_id: doctorId,
       service_id: svc!.id,
       starts_at: start,
       ends_at: end,
       capacity_override: 2,
       is_active: true,
-    });
+    };
+    const currentWindow = await dbA.from("doctor_availability").select("id").match(sharedWindow).limit(1).maybeSingle();
+    if (currentWindow.error) throw currentWindow.error;
+    if (!currentWindow.data) {
+      const inserted = await dbA.from("doctor_availability").insert(sharedWindow);
+      expect(inserted.error).toBeNull();
+    }
 
     const p1 = await createPatient(dbA, "ND1");
     const p2 = await createPatient(dbA, "ND2");

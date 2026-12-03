@@ -66,6 +66,9 @@ export async function transitionQueueTicketAuthorized(
 
   if (error) {
     const msg = error.message ?? "";
+    if (msg.includes("booked_visit_cancellation_restricted")) {
+      return { ok: false, error: "Cancellation after arrival is unavailable for booked visits.", status: 409 };
+    }
     if (msg.includes("queue_transition_forbidden") || msg.includes("staff_inactive")) {
       return { ok: false, error: "Forbidden", status: 403 };
     }

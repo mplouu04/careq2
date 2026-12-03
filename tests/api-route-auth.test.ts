@@ -55,8 +55,9 @@ const ROUTE_AUTH: Record<string, { kind: AuthKind; notes?: string }> = {
   },
   "appointments/availability/route.ts": {
     kind: "public-rate-limited",
-    notes: "clinic-first public availability",
+    notes: "clinic-first public availability, with previous-doctor results scoped to a verified patient session",
   },
+  "clinic/revision/route.ts": { kind: "public", notes: "fingerprint of public clinic branding and hours only" },
   "patient/track/route.ts": {
     kind: "public-rate-limited",
     notes: "authenticated patient tracking via session + checkRateLimit",

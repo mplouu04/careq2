@@ -8,11 +8,12 @@ import { createServiceClient } from "@/lib/supabase/service";
 const PAGE_SIZE = 20;
 const date = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 
-export default async function DoctorVisitHistory({ searchParams }: { searchParams: { page?: string } }) {
+export default async function DoctorVisitHistory({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { page: requestedPage } = await searchParams;
   const session = await getStaffSession();
   if (!session) redirect("/login");
   if (session.staff.role !== "doctor") redirect("/dashboard");
-  const page = Number(searchParams.page ?? 1);
+  const page = Number(requestedPage ?? 1);
   if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(Number.MAX_SAFE_INTEGER / PAGE_SIZE)) {
     redirect("/dashboard/visit-history");
   }

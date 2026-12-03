@@ -1,18 +1,20 @@
 import { getEnvSafe } from "@/lib/env";
-import { isLocalCareqCleanSupabase } from "@/lib/supabase/public-env";
+import { isLocalCareqCleanSupabase, isLocalDisposableSupabase } from "@/lib/supabase/public-env";
 
 function allowedOrigins(): string[] {
   const env = getEnvSafe();
   const appUrl = env?.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL;
+  const databaseUrl = env?.NEXT_PUBLIC_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const local = process.env.VERCEL_ENV !== "production"
-    && isLocalCareqCleanSupabase(env?.NEXT_PUBLIC_SUPABASE_URL);
+    && isLocalCareqCleanSupabase(databaseUrl);
+  const disposable = isLocalDisposableSupabase(databaseUrl);
   const origins: string[] = [];
   if (appUrl) {
     try {
       const url = new URL(appUrl);
       const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
       if ((url.protocol === "https:" && !loopback)
-        || (local && loopback && ["http:", "https:"].includes(url.protocol))) {
+        || ((local || disposable) && loopback && ["http:", "https:"].includes(url.protocol))) {
         origins.push(url.origin);
       }
     } catch {
